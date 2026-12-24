@@ -675,11 +675,11 @@ struct SetupView: View {
             } else if let result = store.result {
                 Card(tone: .active) { Text(result) }
                 if let finish { PrimaryButton(title: "Ana Sayfa'ya geç", action: finish) }
-                TonalButton(title: "Tekrar çalıştır") { store.scan() }
+                TonalButton(title: "Kurulumu tekrar çalıştır") { store.scan() }
             } else {
                 PrimaryButton(title: "Başlat") { store.scan() }
                 if let finish {
-                    TextButton(title: "Atla, kendim ayarlayacağım", action: finish).frame(maxWidth: .infinity)
+                    TonalButton(title: "Şimdilik atla", action: finish).frame(maxWidth: .infinity)
                 }
             }
             Text("Test edilecek siteler").font(.headline)

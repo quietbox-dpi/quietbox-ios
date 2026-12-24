@@ -96,14 +96,10 @@ final class Store: ObservableObject {
     /// Changes when something the proxy uses did.
     @Published var revision = 0
 
-    /// There was no usable profile at launch. Fixed, so that a finished scan does not end the welcome screen by itself.
-    private(set) var firstRun = false
-
     let path = Shared.configPath
 
     init() {
         reload()
-        firstRun = config.map { c in !c.profiles.contains { $0.name == c.active } } ?? false
         loadServers()
     }
 

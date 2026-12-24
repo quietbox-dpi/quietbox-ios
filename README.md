@@ -15,10 +15,10 @@ quietbox for iPhone: a SwiftUI app over [quietbox-core](https://github.com/quiet
     make run        # build, sign and install on the connected iPhone
     make            # or just xtool/QuietboxApp.ipa, unsigned
 
-In the app, run **Kurulum** once, then press **Aç**. It listens on `127.0.0.1:1080` (SOCKS5 and HTTP CONNECT). iOS does not send anything there by itself:
+In the app, run **Kurulum** once, then press **Aç**. It listens on `127.0.0.1:6767` (SOCKS5 and HTTP CONNECT). iOS does not send anything there by itself:
 
-- **Wi-Fi**: Settings → Wi-Fi → your network → HTTP Proxy → Manual, `127.0.0.1`, port `1080`. Turn it off again when you stop quietbox. Does not cover mobile data.
-- **Potatso / Shadowrocket**: add a SOCKS5 server `127.0.0.1:1080`. These are VPNs, so they also capture quietbox's own connections. Route only the blocked domains (`DOMAIN-SUFFIX` rules) to the proxy and leave `FINAL,DIRECT`; a global rule will loop.
+- **Wi-Fi**: Settings → Wi-Fi → your network → HTTP Proxy → Manual, `127.0.0.1`, port `6767`. Turn it off again when you stop quietbox. Does not cover mobile data.
+- **Potatso / Shadowrocket**: add a SOCKS5 server `127.0.0.1:6767`. These are VPNs, so they also capture quietbox's own connections. Route only the blocked domains (`DOMAIN-SUFFIX` rules) to the proxy and leave `FINAL,DIRECT`; a global rule will loop.
 
 iOS suspends background apps, so the app plays silence to keep running. **Ayarlar** can switch that to location updates, which leave the audio alone but use more battery; the location itself is never read. Swiping the app away stops the proxy.
 

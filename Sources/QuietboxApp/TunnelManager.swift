@@ -49,7 +49,8 @@ final class TunnelManager: ObservableObject {
     init() {
         mode = Self.tunnelID == nil ? .proxy : .tunnel
         let saved = UserDefaults.standard.integer(forKey: "port")
-        port = UInt16(exactly: saved).flatMap { $0 >= 1024 ? $0 : nil } ?? Shared.defaultPort
+        // 1080 was the old default and fails to bind on iOS
+        port = UInt16(exactly: saved).flatMap { $0 >= 1024 && $0 != 1080 ? $0 : nil } ?? Shared.defaultPort
         keepAliveMethod = UserDefaults.standard.string(forKey: "keepAlive").flatMap(KeepAliveMethod.init) ?? .audio
         location.onDenied = { [weak self] in
             Task { @MainActor in

@@ -11,7 +11,7 @@ struct QuietboxApp: App {
         WindowGroup {
             let palette = Palette(accent: store.config?.accent)
             Group {
-                if store.firstRun && !onboarded {
+                if !onboarded {
                     SetupView {
                         store.error = nil
                         onboarded = true

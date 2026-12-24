@@ -9,7 +9,7 @@ public func qbTake(_ p: UnsafeMutablePointer<CChar>?) -> String? {
 }
 
 public enum Shared {
-    public static let defaultPort: UInt16 = 1080
+    public static let defaultPort: UInt16 = 6767
 
     /// The entitlements of the provisioning profile, nil if the build has none (unsigned, TrollStore).
     public static let profileEntitlements: [String: Any]? = {
