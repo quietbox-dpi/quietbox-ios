@@ -2,6 +2,8 @@
 xtool/
 .bsp/
 xtool.free.bak
+build/
+*.xcodeproj/
 quietbox-ffi/target/
 Sources/QuietboxFFI/include/
 Sources/QuietboxFFI/lib/

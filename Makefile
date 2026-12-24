@@ -7,8 +7,28 @@ else
 USE_CONFIG =
 endif
 
+ifeq ($(shell uname),Darwin)
+# with Xcode; the project builds the Rust library itself
+SCHEME = $(if $(PAID),QuietboxPaid,Quietbox)
+IPA = quietbox-$(if $(PAID),paid,local-proxy).ipa
+
+ipa:
+	xcodegen
+	xcodebuild -project Quietbox.xcodeproj -scheme $(SCHEME) -configuration Release -sdk iphoneos -derivedDataPath build/xcode \
+		-quiet CODE_SIGNING_ALLOWED=NO $(if $(VERSION),MARKETING_VERSION=$(VERSION:v%=%)) build
+	rm -rf build/Payload build/$(IPA)
+	mkdir build/Payload
+	cp -R build/xcode/Build/Products/Release-iphoneos/$(SCHEME).app build/Payload/
+ifdef PAID
+	# ad hoc, with no certificate: it only records which entitlements to sign with
+	codesign -f -s - --entitlements Support/Paid.entitlements build/Payload/$(SCHEME).app/PlugIns/QuietboxTunnel.appex
+	codesign -f -s - --entitlements Support/Paid.entitlements build/Payload/$(SCHEME).app
+endif
+	cd build && zip -qry $(IPA) Payload
+else
 ipa: lib
 	$(USE_CONFIG) xtool dev build --configuration release --ipa
+endif
 
 # build, sign and install on the connected iPhone (run `xtool setup` once first)
 run: lib

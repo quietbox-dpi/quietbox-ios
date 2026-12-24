@@ -1,0 +1,71 @@
+# Xcode project for Macs: `xcodegen` writes Quietbox.xcodeproj, which is not committed.
+# Quietbox is the free build, QuietboxPaid the one with the tunnel extension.
+name: Quietbox
+options:
+  deploymentTarget:
+    iOS: "15.0"
+settings:
+  base:
+    # Apple gives an ID to one team only: change this one to sign with your own
+    QB_BUNDLE_ID: io.github.quietbox-dpi.quietbox
+    MARKETING_VERSION: 1.0.0
+    CURRENT_PROJECT_VERSION: 1
+    SWIFT_VERSION: "5.0"
+    TARGETED_DEVICE_FAMILY: "1,2"
+    GENERATE_INFOPLIST_FILE: YES
+    SWIFT_INCLUDE_PATHS: $(SRCROOT)/Sources/QuietboxFFI/include
+    # the script runs cargo, which reads and writes outside what Xcode would allow
+    ENABLE_USER_SCRIPT_SANDBOXING: NO
+    "EXCLUDED_ARCHS[sdk=iphonesimulator*]": x86_64
+
+targetTemplates:
+  App:
+    type: application
+    platform: iOS
+    sources: Sources/QuietboxApp
+    dependencies:
+      - target: QuietboxShared
+      - sdk: Security.framework
+    settings:
+      PRODUCT_BUNDLE_IDENTIFIER: $(QB_BUNDLE_ID)
+      PRODUCT_MODULE_NAME: QuietboxApp
+      INFOPLIST_FILE: Support/App-Info.plist
+      INFOPLIST_KEY_UILaunchScreen_Generation: YES
+      INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone: UIInterfaceOrientationPortrait
+      INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad: UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight
+      OTHER_LDFLAGS: $(SRCROOT)/Sources/QuietboxFFI/lib/libquietbox_ffi.a
+    scheme: {}
+
+targets:
+  Quietbox:
+    templates: [App]
+  QuietboxPaid:
+    templates: [App]
+    dependencies:
+      - target: QuietboxTunnel
+    settings:
+      CODE_SIGN_ENTITLEMENTS: Support/Paid.entitlements
+  QuietboxTunnel:
+    type: app-extension
+    platform: iOS
+    sources: Sources/QuietboxTunnel
+    dependencies:
+      - target: QuietboxShared
+      - sdk: Security.framework
+      - sdk: NetworkExtension.framework
+    settings:
+      PRODUCT_BUNDLE_IDENTIFIER: $(QB_BUNDLE_ID).QuietboxTunnel
+      INFOPLIST_FILE: Support/Tunnel-Info.plist
+      CODE_SIGN_ENTITLEMENTS: Support/Paid.entitlements
+      OTHER_LDFLAGS: $(SRCROOT)/Sources/QuietboxFFI/lib/libquietbox_ffi.a
+  QuietboxShared:
+    type: library.static
+    platform: iOS
+    sources: Sources/QuietboxShared
+    preBuildScripts:
+      - name: Build the Rust library
+        basedOnDependencyAnalysis: false
+        # a clean environment: Xcode's own variables break cargo's build scripts, which run on the Mac
+        script: |
+          env -i HOME="$HOME" PATH="$HOME/.cargo/bin:/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin" \
+              DEVELOPER_DIR="$DEVELOPER_DIR" PLATFORM_NAME="$PLATFORM_NAME" ./scripts/build-ios-lib.sh
