@@ -38,11 +38,11 @@ struct CapsuleButtonStyle: ButtonStyle {
             .font(fullWidth ? .headline : .subheadline.weight(.medium))
             .padding(.horizontal, 16)
             .frame(maxWidth: fullWidth ? .infinity : nil, minHeight: fullWidth ? 52 : 44)
-            .foregroundColor(foreground)
-            .background(background)
+            .foregroundColor(enabled ? foreground : Palette.onSurface.opacity(0.38))
+            .background(enabled || background == .clear ? background : Palette.onSurface.opacity(0.12))
             .clipShape(Capsule())
             .contentShape(Capsule())
-            .opacity(!enabled ? 0.38 : configuration.isPressed ? 0.7 : 1)
+            .opacity(configuration.isPressed ? 0.7 : 1)
     }
 }
 

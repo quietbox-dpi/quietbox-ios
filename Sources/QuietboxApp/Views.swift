@@ -47,15 +47,36 @@ private enum CardTone {
 
 private struct Card<Content: View>: View {
     var tone = CardTone.normal
+    var padding: CGFloat = 16
     @ViewBuilder var content: Content
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) { content }
             .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(16)
+            .padding(padding)
             .foregroundColor(tone.foreground)
             .background(tone.background)
             .clipShape(RoundedRectangle(cornerRadius: Metrics.cardRadius, style: .continuous))
+    }
+}
+
+private struct Hairline: View {
+    var body: some View {
+        Palette.outlineVariant.frame(height: 1).accessibilityHidden(true)
+    }
+}
+
+/// Side by side, or stacked when the text is too large for that.
+private struct AdaptiveRow<Content: View>: View {
+    @Environment(\.dynamicTypeSize) private var typeSize
+    @ViewBuilder var content: Content
+
+    var body: some View {
+        if typeSize.isAccessibilitySize {
+            VStack(alignment: .leading, spacing: 8) { content }
+        } else {
+            HStack(spacing: 8) { content }
+        }
     }
 }
 
@@ -82,21 +103,22 @@ private struct PrimaryButton: View {
 private struct TonalButton: View {
     let title: String
     var icon: String?
+    var background = Palette.secondaryContainer
+    var foreground = Palette.onSecondaryContainer
     let action: () -> Void
 
     var body: some View {
         Button(action: action) { ButtonLabel(title: title, icon: icon) }
-            .buttonStyle(CapsuleButtonStyle(background: Palette.secondaryContainer, foreground: Palette.onSecondaryContainer))
+            .buttonStyle(CapsuleButtonStyle(background: background, foreground: foreground))
     }
 }
 
 private struct TextButton: View {
     let title: String
-    var color = Palette.primary
     let action: () -> Void
 
     var body: some View {
-        Button(title, action: action).buttonStyle(CapsuleButtonStyle(foreground: color))
+        Button(title, action: action).buttonStyle(CapsuleButtonStyle(foreground: Palette.primary))
     }
 }
 
@@ -108,32 +130,41 @@ private struct Badge: View {
     var body: some View {
         Text(text)
             .font(.caption2.weight(.medium))
+            .lineLimit(1)
             .padding(.horizontal, 8)
             .padding(.vertical, 4)
             .foregroundColor(foreground)
             .background(background)
             .clipShape(Capsule())
+            // a long text beside it wraps first
+            .layoutPriority(1)
     }
 }
 
 private struct Field: View {
+    var label: String?
     let placeholder: String
     @Binding var text: String
     @FocusState private var focused: Bool
 
     var body: some View {
         let shape = RoundedRectangle(cornerRadius: Metrics.fieldRadius, style: .continuous)
-        TextField(placeholder, text: $text, prompt: Text(placeholder).foregroundColor(Palette.onSurfaceVariant.opacity(0.7)))
-            .focused($focused)
-            .autocapitalization(.none)
-            .disableAutocorrection(true)
-            .foregroundColor(Palette.onSurface)
-            .padding(14)
-            .background(Palette.surfaceContainerHigh, in: shape)
-            .overlay(shape.strokeBorder(focused ? Palette.primary : Palette.outlineVariant))
-            // the padding is not part of the text field
-            .contentShape(shape)
-            .onTapGesture { focused = true }
+        VStack(alignment: .leading, spacing: 8) {
+            if let label {
+                Text(label).font(.subheadline).foregroundColor(Palette.onSurfaceVariant).accessibilityHidden(true)
+            }
+            TextField(label ?? placeholder, text: $text, prompt: Text(placeholder).foregroundColor(Palette.onSurfaceVariant.opacity(0.7)))
+                .focused($focused)
+                .autocapitalization(.none)
+                .disableAutocorrection(true)
+                .foregroundColor(Palette.onSurface)
+                .padding(14)
+                .background(Palette.surfaceContainerHigh, in: shape)
+                .overlay(shape.strokeBorder(focused ? Palette.primary : Palette.outlineVariant))
+                // the padding is not part of the text field
+                .contentShape(shape)
+                .onTapGesture { focused = true }
+        }
     }
 }
 
@@ -152,14 +183,16 @@ private struct InfoRow<Value: View>: View {
 }
 
 private struct TechnicalDetails: View {
-    let strategy: String
+    let lines: [String]
 
     var body: some View {
         DisclosureGroup("Teknik detaylar") {
-            Text(strategy)
-                .font(.footnote.monospaced())
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(.top, 8)
+            ForEach(lines, id: \.self) {
+                Text($0)
+                    .font(.footnote.monospaced())
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.top, 8)
+            }
         }
         .font(.subheadline)
     }
@@ -184,49 +217,59 @@ private struct HelpRow: View {
     }
 }
 
+private let silentAudioNote = "Arka planda açık kalabilmek için quietbox sessiz ses çalar. Uygulamayı kapatırsanız proxy durur."
+
+/// One line while the proxy is stopped; the address comes to the front once it runs.
 private struct ProxyHelp: View {
-    let port: UInt16
+    @EnvironmentObject var tunnel: TunnelManager
     @State private var copied = false
-    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             Card {
-                Text("Yerel proxy").font(.headline)
-                if typeSize.isAccessibilitySize {
-                    address
-                    copyButton
-                } else {
-                    HStack(spacing: 8) { address; copyButton }
+                if tunnel.running {
+                    Text("Yerel proxy").font(.headline)
+                    addressRow
                 }
-                HelpRow(icon: "wifi", title: "Wi-Fi Proxy",
-                        text: "Ayarlar › Wi-Fi › ağınız › HTTP Proxy › Elle\nSunucu: 127.0.0.1, port: \(String(port))")
-                HelpRow(icon: "arrow.triangle.branch", title: "Potatso / Shadowrocket",
-                        text: "SOCKS5 sunucusu olarak ekleyin. Yalnızca açmak istediğiniz alan adlarını proxy'ye yönlendirin, gerisi DIRECT olsun. Genel (global) yönlendirme döngüye girebilir.")
+                DisclosureGroup("Yerel proxy nasıl kullanılır?") {
+                    VStack(alignment: .leading, spacing: 12) {
+                        if !tunnel.running { addressRow }
+                        HelpRow(icon: "wifi", title: "Wi-Fi Proxy",
+                                text: "Ayarlar › Wi-Fi › ağınız › HTTP Proxy › Elle\nSunucu: 127.0.0.1, port: \(String(tunnel.port))")
+                        HelpRow(icon: "arrow.triangle.branch", title: "Potatso / Shadowrocket",
+                                text: "SOCKS5 sunucusu olarak ekleyin. Yalnızca açmak istediğiniz alan adlarını proxy'ye yönlendirin, gerisi DIRECT olsun. Genel (global) yönlendirme döngüye girebilir.")
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.top, 12)
+                }
+                .font(.subheadline)
             }
-            Text("Arka planda açık kalabilmek için quietbox sessiz ses çalar. Uygulamayı kapatırsanız proxy durur.")
-                .font(.footnote)
-                .foregroundColor(Palette.onSurfaceVariant)
-                .padding(.horizontal, 16)
+            if tunnel.running {
+                Text(silentAudioNote)
+                    .font(.footnote)
+                    .foregroundColor(Palette.onSurfaceVariant)
+                    .padding(.horizontal, 16)
+            }
         }
+        .onChange(of: tunnel.port) { _ in copied = false }
     }
 
-    private var address: some View {
-        Text("127.0.0.1:\(String(port))")
-            .font(.footnote.monospaced())
-            .lineLimit(1)
-            .minimumScaleFactor(0.7)
-            .padding(.horizontal, 12)
-            .frame(minHeight: 44)
-            .background(Palette.surfaceContainerHighest)
-            .clipShape(RoundedRectangle(cornerRadius: Metrics.fieldRadius, style: .continuous))
-    }
-
-    private var copyButton: some View {
-        TonalButton(title: copied ? "Kopyalandı" : "Adresi kopyala", icon: copied ? "checkmark" : "doc.on.doc") {
-            UIPasteboard.general.string = "socks5://127.0.0.1:\(port)"
-            copied = true
+    private var addressRow: some View {
+        AdaptiveRow {
+            Text("127.0.0.1:\(String(tunnel.port))")
+                .font(.footnote.monospaced())
+                .padding(.horizontal, 12)
+                .frame(maxWidth: .infinity, minHeight: 44)
+                .background(Palette.surfaceContainerHighest)
+                .clipShape(Capsule())
+            TonalButton(title: copied ? "Kopyalandı" : "Adresi kopyala", icon: copied ? "checkmark" : "doc.on.doc") {
+                UIPasteboard.general.string = "socks5://127.0.0.1:\(tunnel.port)"
+                copied = true
+            }
         }
+        // one line each, so both stay at the minimum height
+        .lineLimit(1)
+        .minimumScaleFactor(0.7)
     }
 }
 
@@ -285,19 +328,20 @@ struct HomeView: View {
                 Card {
                     let profile = c.profiles.first { $0.name == c.active }
                     InfoRow(label: "Etkin profil") { Text(profile.map { shownProfile($0.name) } ?? "Yok") }
-                    InfoRow(label: "DNS sunucusu") { Text(c.dns_server) }
+                    let server = store.servers.first { $0.spec == c.dns_server }
+                    InfoRow(label: "DNS sunucusu") { Text(server.map { "\($0.name) · \($0.protocol)" } ?? c.dns_server) }
                     if let profile {
                         InfoRow(label: "Kapsanan alan adları") {
                             if profile.domains.isEmpty { Badge(text: "Tüm siteler") } else { Text(String(profile.domains.count)) }
                         }
-                        TechnicalDetails(strategy: profile.strategy)
                     } else {
                         Text("En iyi stratejiyi bulmak için Kurulum sekmesini kullanın.").font(.footnote)
                     }
+                    TechnicalDetails(lines: [c.dns_server] + (profile.map { [$0.strategy] } ?? []))
                 }
             }
             if tunnel.mode == .proxy {
-                ProxyHelp(port: tunnel.port)
+                ProxyHelp()
             }
         }
     }
@@ -312,31 +356,64 @@ struct DNSView: View {
             Text("Şifreli DNS'e (DoH, DoT) yolda müdahale edilemez, düz DNS'e ise sıkça edilir.")
             PrimaryButton(title: store.measuring ? "Ölçülüyor…" : "Hız testi yap") { store.loadServers(measure: true) }
                 .disabled(store.measuring)
-            ForEach(store.servers) { s in
-                let selected = store.config?.dns_server == s.spec
-                Button { store.edit { $0.dns_server = s.spec } } label: {
-                    Card(tone: selected ? .active : .normal) {
-                        HStack {
-                            Text("\(s.name) · \(s.protocol)")
-                            Spacer()
-                            if s.best { Badge(text: "En iyi") }
-                            if s.poisoned { Badge(text: "Müdahale", background: Palette.errorContainer, foreground: Palette.onErrorContainer) }
-                            if s.measured { Text(s.ms.map { "\($0) ms" } ?? "Yanıt yok") }
-                        }
+            Card(padding: 0) {
+                VStack(spacing: 0) {
+                    ForEach(store.servers) { s in
+                        if s.id != store.servers.first?.id { Hairline().padding(.leading, 52) }
+                        row(s)
                     }
                 }
-                .accessibilityAddTraits(selected ? .isSelected : [])
             }
-            Text("Özel sunucu").font(.headline)
-            Field(placeholder: "https://…, tls://… veya IP", text: $custom)
-            TonalButton(title: "Ekle", icon: "plus") {
-                let spec = custom.trimmingCharacters(in: .whitespaces)
-                if store.edit({ if !$0.dns_custom.contains(spec) { $0.dns_custom.append(spec) } }) {
-                    custom = ""
-                    store.loadServers()
+            Card {
+                Text("Özel sunucu").font(.headline)
+                Text("DoH için https://…, DoT için tls://… ya da bir IP adresi girin.")
+                    .font(.footnote)
+                    .foregroundColor(Palette.onSurfaceVariant)
+                AdaptiveRow {
+                    Field(placeholder: "Sunucu adresi", text: $custom)
+                    TonalButton(title: "Ekle", icon: "plus") { add() }
+                        .disabled(custom.isEmpty)
+                        .layoutPriority(1)
                 }
             }
-            .disabled(custom.isEmpty)
+        }
+    }
+
+    private func row(_ s: DNSServer) -> some View {
+        let selected = store.config?.dns_server == s.spec
+        return Button { store.edit { $0.dns_server = s.spec } } label: {
+            HStack(spacing: 8) {
+                Image(systemName: selected ? "checkmark.circle.fill" : "circle")
+                    .foregroundColor(selected ? Palette.primary : Palette.onSurfaceVariant)
+                    .frame(width: 28, alignment: .leading)
+                    .accessibilityHidden(true)
+                Text(s.name)
+                Badge(text: s.protocol, background: Palette.surfaceContainerHighest, foreground: Palette.onSurfaceVariant)
+                Spacer(minLength: 0)
+                if s.best { Badge(text: "En iyi") }
+                if s.poisoned { Badge(text: "Müdahale", background: Palette.errorContainer, foreground: Palette.onErrorContainer) }
+                if s.measured {
+                    Text(s.ms.map { "\($0) ms" } ?? "Yanıt yok")
+                        .font(.footnote.monospacedDigit())
+                        .foregroundColor(Palette.onSurfaceVariant)
+                        .lineLimit(1)
+                        .layoutPriority(1)
+                }
+            }
+            .multilineTextAlignment(.leading)
+            .padding(.horizontal, 16)
+            .padding(.vertical, 14)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(selected ? .isSelected : [])
+    }
+
+    private func add() {
+        let spec = custom.trimmingCharacters(in: .whitespaces)
+        if store.edit({ if !$0.dns_custom.contains(spec) { $0.dns_custom.append(spec) } }) {
+            custom = ""
+            store.loadServers()
         }
     }
 }
@@ -345,6 +422,8 @@ struct StrategiesView: View {
     @EnvironmentObject var store: Store
     @State private var name = ""
     @State private var strategy = ""
+    @State private var deleting = ""
+    @State private var confirmingDelete = false
 
     var body: some View {
         Screen(title: "Stratejiler") {
@@ -358,22 +437,35 @@ struct StrategiesView: View {
                         if active { Badge(text: "Etkin", background: Palette.primary, foreground: Palette.onPrimary) }
                     }
                     Text(p.domains.isEmpty ? "Tüm siteler" : "\(p.domains.count) alan adı")
-                    TechnicalDetails(strategy: p.strategy)
+                    TechnicalDetails(lines: [p.strategy])
                     HStack(spacing: 8) {
+                        Spacer(minLength: 0)
+                        TonalButton(title: "Sil", icon: "trash", background: Palette.errorContainer, foreground: Palette.onErrorContainer) {
+                            deleting = p.name
+                            confirmingDelete = true
+                        }
                         if !active {
                             TonalButton(title: "Kullan") { store.edit { $0.active = p.name } }
-                        }
-                        TextButton(title: "Sil", color: Palette.error) {
-                            store.edit { c in c.profiles.removeAll { $0.name == p.name } }
                         }
                     }
                 }
             }
-            Text("Yeni profil").font(.headline)
-            Field(placeholder: "Profil adı", text: $name)
-            Field(placeholder: "--split-pos=1,midsld", text: $strategy)
-            TonalButton(title: "Kaydet") { add() }
-                .disabled(name.isEmpty || strategy.isEmpty)
+            Card {
+                Text("Yeni profil").font(.headline)
+                Field(label: "Profil adı", placeholder: "Örn. Ev", text: $name)
+                Field(label: "Strateji", placeholder: "--split-pos=1,midsld", text: $strategy)
+                TonalButton(title: "Kaydet") { add() }
+                    .disabled(name.isEmpty || strategy.isEmpty)
+                    .frame(maxWidth: .infinity, alignment: .trailing)
+            }
+        }
+        .alert("\"\(shownProfile(deleting))\" profili silinsin mi?", isPresented: $confirmingDelete) {
+            Button("Sil", role: .destructive) {
+                store.edit { c in c.profiles.removeAll { $0.name == deleting } }
+            }
+            Button("Vazgeç", role: .cancel) {}
+        } message: {
+            Text("Bu işlem geri alınamaz.")
         }
     }
 
@@ -398,22 +490,43 @@ struct SettingsView: View {
     @EnvironmentObject var tunnel: TunnelManager
     @State private var port = ""
 
+    private var validPort: UInt16? { UInt16(port).flatMap { $0 >= 1024 ? $0 : nil } }
+
     var body: some View {
         Screen(title: "Ayarlar") {
             Card {
                 Text("Mod").font(.headline)
                 Text(tunnel.mode == .tunnel ? "Sistem tüneli (ücretli Apple Developer hesabı)" : "Yerel SOCKS5 / HTTP proxy")
             }
-            Text("Proxy portu (1024–65535)").font(.headline)
-            Field(placeholder: String(tunnel.port), text: $port)
-                .keyboardType(.numberPad)
-            TonalButton(title: "Uygula") {
-                guard let p = UInt16(port), p >= 1024 else { return }
-                tunnel.port = p
-                port = ""
-                Task { await tunnel.restart() }
+            Card {
+                Text("Proxy portu").font(.headline)
+                Text("Yerel proxy'nin bağlantıları dinlediği port. Değiştirirseniz proxy'yi kullanan uygulamalarda da güncelleyin.")
+                    .font(.footnote)
+                    .foregroundColor(Palette.onSurfaceVariant)
+                Field(placeholder: String(tunnel.port), text: $port)
+                    .keyboardType(.numberPad)
+                Text("1024–65535 arasında bir sayı girin.")
+                    .font(.footnote)
+                    .foregroundColor(port.isEmpty || validPort != nil ? Palette.onSurfaceVariant : Palette.error)
+                TonalButton(title: "Uygula") {
+                    guard let p = validPort else { return }
+                    tunnel.port = p
+                    port = ""
+                    Task { await tunnel.restart() }
+                }
+                .disabled(validPort == nil)
+                .frame(maxWidth: .infinity, alignment: .trailing)
             }
-            .disabled((UInt16(port) ?? 0) < 1024)
+            Card {
+                Text("Hakkında").font(.headline)
+                InfoRow(label: "Uygulama") { Text("quietbox") }
+                if let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String {
+                    InfoRow(label: "Sürüm") { Text(version) }
+                }
+                if tunnel.mode == .proxy {
+                    Text(silentAudioNote).font(.footnote).foregroundColor(Palette.onSurfaceVariant)
+                }
+            }
         }
     }
 }
@@ -437,26 +550,30 @@ struct SetupView: View {
             if let result = store.result {
                 Card(tone: .active) { Text(result) }
             }
-            if tunnel.mode == .proxy {
-                ProxyHelp(port: tunnel.port)
-            }
             Text("Test edilecek siteler").font(.headline)
             ForEach(Array((store.config?.categories ?? []).enumerated()), id: \.offset) { i, c in
                 Card {
                     Toggle(shownCategory(c.name), isOn: Binding(get: { c.enabled }, set: { _ in store.toggle(category: i) }))
                         .font(.headline)
+                    if !c.probes.isEmpty { Hairline() }
                     ForEach(c.probes, id: \.domain) { p in
                         Toggle(isOn: Binding(get: { p.enabled }, set: { _ in store.toggle(category: i, domain: p.domain) })) {
-                            Text(p.domain)
-                            if let state = store.sites[p.domain] {
-                                Text(state).font(.footnote)
+                            VStack(alignment: .leading, spacing: 4) {
+                                Text(p.domain).font(.subheadline)
+                                if let state = store.sites[p.domain] {
+                                    Text(state).font(.footnote).foregroundColor(Palette.onSurfaceVariant)
+                                }
                             }
                         }
+                        .padding(.leading, 16)
                         .disabled(!c.enabled)
                     }
                 }
             }
             .disabled(store.scanning)
+            if tunnel.mode == .proxy {
+                ProxyHelp()
+            }
         }
     }
 }
