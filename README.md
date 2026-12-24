@@ -1,13 +1,49 @@
 # quietbox-ios
 
-SwiftUI app over [quietbox-core](https://github.com/quietbox-dpi/quietbox-core), cross-compiled on Linux with [xtool](https://github.com/xtool-org/xtool).
+quietbox for iPhone: a SwiftUI app over [quietbox-core](https://github.com/quietbox-dpi/quietbox-core), built on Linux with [xtool](https://github.com/xtool-org/xtool). The interface is in Turkish.
 
-Needs Swift 6.4 in `~/.local/opt/swift-6.4.4`, xtool in `~/.local/bin`, the SDK from Xcode 27.1 (`xtool sdk install Xcode_27.1.xip`) and `rustup target add aarch64-apple-ios`.
+## What you need
 
-    cargo test --manifest-path rust/Cargo.toml   # on the host
-    make                                         # .ipa in xtool/
-    make run                                     # sign and install on a connected iPhone
+- Swift 6.4 in `~/.local/opt/swift-6.4.4`, xtool in `~/.local/bin`
+- the iOS SDK: `xtool sdk install Xcode_27.1.xip`
+- `rustup target add aarch64-apple-ios`
+- `clang` and `llvm-ar` (for the TLS library's C code)
 
-The .ipa from `make` is unsigned: install it with TrollStore, or re-sign it with a sideloading tool.
+## Free Apple ID: local proxy
 
-The proxy only runs while the app is in the foreground, and iOS does not send traffic through it by itself.
+    xtool setup     # once
+    make run        # build, sign and install on the connected iPhone
+    make            # or just xtool/QuietboxApp.ipa, unsigned
+
+In the app, run **Kurulum** once, then press **Aç**. It listens on `127.0.0.1:1080` (SOCKS5 and HTTP CONNECT). iOS does not send anything there by itself:
+
+- **Wi-Fi**: Settings → Wi-Fi → your network → HTTP Proxy → Manual, `127.0.0.1`, port `1080`. Turn it off again when you stop quietbox. Does not cover mobile data.
+- **Potatso / Shadowrocket**: add a SOCKS5 server `127.0.0.1:1080`. These are VPNs, so they also capture quietbox's own connections. Route only the blocked domains (`DOMAIN-SUFFIX` rules) to the proxy and leave `FINAL,DIRECT`; a global rule will loop.
+
+The app plays silence so iOS keeps it running in the background. Swiping it away stops the proxy.
+
+## Paid Apple Developer account: system tunnel
+
+    make ipa PAID=1
+
+This uses `xtool.paid.yml`, which adds the `QuietboxTunnel` extension and the entitlements in `Support/Paid.entitlements`.
+
+**xtool (1.26.0) cannot sign this for you.** It does not request the Network Extension capability, so `make run PAID=1` is refused. Sign the `.ipa` yourself:
+
+1. On developer.apple.com, make two App IDs (`io.github.quietbox-dpi.quietbox` and the same with `.QuietboxTunnel`), both with Network Extensions and one shared App Group.
+2. Make a development profile for each.
+3. Re-sign the app and the extension with those profiles (for example with [zsign](https://github.com/zhlynn/zsign) or `codesign` on a Mac).
+
+With other IDs, change `bundleID` in both `xtool*.yml` and the group in `Support/Paid.entitlements`.
+
+The tunnel routes no packets. It runs the same proxy inside the extension and sets it as the system HTTP/HTTPS proxy, with your DNS server. Apps that ignore the system proxy get the DNS change only. If the tunnel cannot be set up, the app falls back to the local proxy.
+
+## Limits
+
+- Only TCP is desynced. There is no UDP desync and no SOCKS5 UDP, so things like Discord voice are not helped.
+- `qb_engine_*` (packet desync) is in the library and tested, but the app does not use it: iOS gives an extension no raw socket to send rewritten packets with.
+
+## Development
+
+    make test       # Rust tests on the host
+    ./scripts/build-ios-lib.sh check
