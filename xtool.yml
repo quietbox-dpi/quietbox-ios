@@ -1,2 +1,5 @@
+# Free Apple ID: no extension, no entitlements. Paid builds use xtool.paid.yml (`make ipa PAID=1`).
 version: 1
 bundleID: io.github.quietbox-dpi.quietbox
+product: QuietboxApp
+infoPath: Support/App-Info.plist

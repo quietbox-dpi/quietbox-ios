@@ -1,0 +1,9 @@
+version: 1
+bundleID: io.github.quietbox-dpi.quietbox
+product: QuietboxApp
+infoPath: Support/App-Info.plist
+entitlementsPath: Support/Paid.entitlements
+extensions:
+  - product: QuietboxTunnel
+    infoPath: Support/Tunnel-Info.plist
+    entitlementsPath: Support/Paid.entitlements

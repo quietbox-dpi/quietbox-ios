@@ -1,0 +1,210 @@
+import Foundation
+import QuietboxFFI
+import QuietboxShared
+
+struct Config: Codable {
+    struct Probe: Codable { var domain: String; var enabled: Bool }
+    struct Category: Codable { var name: String; var enabled: Bool; var probes: [Probe] }
+    struct Profile: Codable { var name: String; var strategy: String; var domains: [String] }
+    var enabled: Bool
+    var dns_server: String
+    var dns_custom: [String]
+    var health_site: String
+    var accent: String
+    var active: String
+    var categories: [Category]
+    var profiles: [Profile]
+}
+
+struct DNSServer: Decodable, Identifiable {
+    var spec: String
+    var name: String
+    var `protocol`: String
+    var ms: Int?
+    var measured: Bool
+    var poisoned: Bool
+    var best: Bool
+    var id: String { spec }
+}
+
+struct ScanResult: Decodable {
+    var blocked: Int
+    var opened: Int
+    var unfixable: Int
+    var strategy: String?
+}
+
+private struct ScanEvent: Decodable {
+    var type: String
+    var domain: String?
+    var state: String?
+    var index: Int?
+    var total: Int?
+}
+
+private struct Reply<T: Decodable>: Decodable {
+    var ok: T?
+    var error: String?
+}
+
+private func decode<T: Decodable>(_ json: String?) -> Result<T, Failure> {
+    guard let json, let reply = try? JSONDecoder().decode(Reply<T>.self, from: Data(json.utf8)) else {
+        return .failure(Failure(message: "Beklenmeyen yanıt."))
+    }
+    if let ok = reply.ok { return .success(ok) }
+    return .failure(Failure(message: reply.error ?? "Beklenmeyen yanıt."))
+}
+
+struct Failure: Error { var message: String }
+
+/// The scan reports on its own thread; `ctx` is the Store.
+private func scanCallback(_ ctx: UnsafeMutableRawPointer?, _ json: UnsafePointer<CChar>?) {
+    guard let ctx, let json else { return }
+    let store = Unmanaged<Store>.fromOpaque(ctx).takeUnretainedValue()
+    let data = Data(String(cString: json).utf8)
+    DispatchQueue.main.async { store.scanEvent(data) }
+}
+
+/// "Automatic" is what the configuration stores, "Otomatik" what the user sees.
+func shownProfile(_ name: String) -> String { name == "Automatic" ? "Otomatik" : name }
+func storedProfile(_ name: String) -> String { name == "Otomatik" ? "Automatic" : name }
+
+func shownCategory(_ name: String) -> String {
+    switch name {
+    case "Gaming & Community": return "Oyun ve Topluluk"
+    case "Developer, Links & Hosting": return "Yazılım ve Bağlantı"
+    case "eSIM Stores", "eSIM stores": return "eSIM Mağazaları"
+    case "Radio, Audio & Media": return "Radyo, Ses ve Medya"
+    case "Sports & Tickets": return "Spor ve Bilet"
+    case "News & Reference": return "Haber ve Kaynak"
+    case "Custom sites": return "Özel Siteler"
+    default: return name
+    }
+}
+
+/// The configuration and the two long jobs, DNS benchmark and setup. Used on the main thread.
+final class Store: ObservableObject {
+    @Published var config: Config?
+    @Published var error: String?
+    @Published var servers: [DNSServer] = []
+    @Published var measuring = false
+    @Published var scanning = false
+    @Published var progress = 0.0
+    @Published var step = ""
+    @Published var sites: [String: String] = [:]
+    @Published var result: String?
+    /// Changes when something the proxy uses did.
+    @Published var revision = 0
+
+    let path = Shared.configPath
+
+    init() {
+        reload()
+        loadServers()
+    }
+
+    func reload() {
+        switch decode(qbTake(qb_config_load(path))) as Result<Config, Failure> {
+        case .success(let c): config = c
+        case .failure(let f): error = f.message
+        }
+    }
+
+    /// Saves an edited copy. False, with `error` set, if it was refused.
+    @discardableResult
+    func edit(_ change: (inout Config) -> Void) -> Bool {
+        guard var c = config else { return false }
+        change(&c)
+        guard let data = try? JSONEncoder().encode(c) else { return false }
+        return finish(qbTake(qb_config_save(path, String(decoding: data, as: UTF8.self))))
+    }
+
+    func toggle(category: Int, domain: String? = nil) {
+        _ = finish(qbTake(qb_toggle(path, UInt32(category), domain)))
+    }
+
+    private func finish(_ message: String?) -> Bool {
+        error = message
+        if message != nil { return false }
+        let before = proxyInputs
+        reload()
+        if proxyInputs != before { revision += 1 }
+        return true
+    }
+
+    private var proxyInputs: [String] {
+        guard let c = config else { return [] }
+        let p = c.profiles.first { $0.name == c.active }
+        return [c.dns_server, p?.strategy ?? ""] + (p?.domains ?? [])
+    }
+
+    func loadServers(measure: Bool = false) {
+        if measuring { return }
+        measuring = measure
+        let path = self.path
+        let work = { decode(qbTake(qb_dns(path, measure ? 1 : 0))) as Result<[DNSServer], Failure> }
+        DispatchQueue.global(qos: .userInitiated).async {
+            let r = work()
+            DispatchQueue.main.async {
+                self.measuring = false
+                switch r {
+                case .success(let s): self.servers = s
+                case .failure(let f): self.error = f.message
+                }
+            }
+        }
+    }
+
+    func scan() {
+        if scanning { return }
+        scanning = true
+        progress = 0
+        step = "DNS sunucuları karşılaştırılıyor…"
+        sites = [:]
+        result = nil
+        error = nil
+        let path = self.path
+        // the app keeps the store for as long as it runs
+        let ctx = Unmanaged.passUnretained(self).toOpaque()
+        DispatchQueue.global(qos: .userInitiated).async {
+            let r: Result<ScanResult, Failure> = decode(qbTake(qb_blockcheck(path, scanCallback, ctx)))
+            DispatchQueue.main.async { self.scanDone(r) }
+        }
+    }
+
+    func cancelScan() { qb_blockcheck_cancel() }
+
+    fileprivate func scanEvent(_ data: Data) {
+        guard let e = try? JSONDecoder().decode(ScanEvent.self, from: data) else { return }
+        if let domain = e.domain {
+            sites[domain] = e.state
+            if progress == 0 { step = "Siteler kontrol ediliyor…" }
+        } else if e.type == "trying", let i = e.index, let n = e.total, n > 0 {
+            progress = Double(i) / Double(n)
+            step = "Strateji deneniyor: \(i + 1) / \(n)"
+        }
+    }
+
+    private func scanDone(_ r: Result<ScanResult, Failure>) {
+        scanning = false
+        switch r {
+        case .failure(let f): error = f.message
+        case .success(let r):
+            var text: String
+            if r.strategy != nil {
+                text = "Açılan engelli site: \(r.opened) / \(r.blocked). \"Otomatik\" profili olarak kaydedildi."
+            } else if r.blocked == 0 {
+                text = "Paket incelemesiyle engellenen site yok, bu yüzden yalnızca DNS değiştirildi."
+            } else {
+                text = "\(r.blocked) engelli sitenin hiçbiri açılamadı. Yalnızca DNS değiştirildi."
+            }
+            if r.unfixable > 0 {
+                text += "\n\(r.unfixable) siteye DNS veya IP engeli yüzünden ulaşılamadı. Stratejiler bunu çözemez."
+            }
+            result = text
+            reload()
+            loadServers()
+            revision += 1
+        }
+    }
+}
