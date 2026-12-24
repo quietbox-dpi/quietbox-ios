@@ -1,8 +1,30 @@
 # quietbox-ios
 
-quietbox for iPhone: a SwiftUI app over [quietbox-core](https://github.com/quietbox-dpi/quietbox-core), built on Linux with [xtool](https://github.com/xtool-org/xtool). The interface is in Turkish.
+quietbox for iPhone: a SwiftUI app over [quietbox-core](https://github.com/quietbox-dpi/quietbox-core), built with Xcode on a Mac or with [xtool](https://github.com/xtool-org/xtool) on Linux. The interface is in Turkish.
 
-## What you need
+## Download
+
+CI builds two unsigned `.ipa` files. Sign them yourself before installing, for example with AltStore or Sideloadly. They are on the [releases page](https://github.com/quietbox-dpi/quietbox-ios/releases) once there is a release, and under each run of the [CI workflow](https://github.com/quietbox-dpi/quietbox-ios/actions/workflows/ci.yml) (needs a GitHub login):
+
+- `quietbox-local-proxy.ipa`: works with a free Apple ID.
+- `quietbox-paid.ipa`: has the system tunnel, needs a paid Apple Developer account.
+
+To build only one, use **Run workflow** there and pick it. Pushing a tag like `v1.0.0` makes a release with both.
+
+## Build on a Mac
+
+You need Xcode 26 or later (27.1 for iPhone Duo's full screen), [Rust](https://rustup.rs) and [XcodeGen](https://github.com/yonaskolb/XcodeGen):
+
+    brew install xcodegen
+    rustup target add aarch64-apple-ios aarch64-apple-ios-sim
+    xcodegen
+    open Quietbox.xcodeproj
+
+Pick the scheme: `Quietbox` is the free build, `QuietboxPaid` the one with the tunnel. The simulator needs an Apple silicon Mac and no signing. For an iPhone, set `QB_BUNDLE_ID` in `project.yml` to an ID of your own, run `xcodegen` again and choose your team under Signing & Capabilities. For `QuietboxPaid`, choose it for `QuietboxTunnel` too and change the group in `Support/Paid.entitlements`.
+
+`make ipa` and `make ipa PAID=1` write the unsigned files to `build/`.
+
+## Build on Linux
 
 - Swift 6.4 in `~/.local/opt/swift-6.4.4`, xtool in `~/.local/bin`
 - the iOS SDK: `xtool sdk install Xcode_27.1.xip`
@@ -10,6 +32,8 @@ quietbox for iPhone: a SwiftUI app over [quietbox-core](https://github.com/quiet
 - `clang` and `llvm-ar` (for the TLS library's C code)
 
 ## Free Apple ID: local proxy
+
+On Linux:
 
     xtool setup     # once
     make run        # build, sign and install on the connected iPhone
@@ -26,7 +50,7 @@ iOS suspends background apps, so the app plays silence to keep running. **Ayarla
 
     make ipa PAID=1
 
-This uses `xtool.paid.yml`, which adds the `QuietboxTunnel` extension and the entitlements in `Support/Paid.entitlements`.
+On Linux this uses `xtool.paid.yml`, which adds the `QuietboxTunnel` extension and the entitlements in `Support/Paid.entitlements`.
 
 **xtool (1.26.0) cannot sign this for you.** It does not request the Network Extension capability, so `make run PAID=1` is refused. Sign the `.ipa` yourself:
 

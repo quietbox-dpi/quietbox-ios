@@ -1,0 +1,98 @@
+name: CI
+
+on:
+  push:
+    branches: [master]
+    tags: ["v*"]
+  pull_request:
+    branches: [master]
+  workflow_dispatch:
+    inputs:
+      variant:
+        description: Which .ipa to build
+        type: choice
+        options: [both, local-proxy, paid]
+        default: both
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: quietbox-ffi
+      - run: make test
+
+  ipa:
+    # a pull request from a fork gets no secrets, so no iOS SDK
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-24.04
+    env:
+      APPIMAGE_EXTRACT_AND_RUN: 1 # no FUSE here
+    steps:
+      - uses: actions/checkout@v7
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: quietbox-ffi
+      - run: rustup target add aarch64-apple-ios
+      - name: Install Swift and xtool
+        run: |
+          mkdir -p ~/.local/opt/swift-6.4.4 ~/.local/bin
+          curl -fsSL https://download.swift.org/swift-6.4.4-release/ubuntu2404/swift-6.4.4-RELEASE/swift-6.4.4-RELEASE-ubuntu24.04.tar.gz | tar -xz --strip-components=1 -C ~/.local/opt/swift-6.4.4
+          curl -fsSL -o ~/.local/bin/xtool https://github.com/xtool-org/xtool/releases/download/1.26.0/xtool-x86_64.AppImage
+          echo "1db531d39dcc96e18d7365b990f4803b896b20bbb5c2b4c9aac4da860460f26d  $HOME/.local/bin/xtool" | sha256sum -c
+          chmod +x ~/.local/bin/xtool
+      # never put this in actions/cache or an artifact: anyone could read it there
+      - name: Install the iOS SDK
+        run: |
+          mkdir -p ~/.swiftpm/swift-sdks ~/.config
+          ln -s ~/.swiftpm ~/.config/swiftpm # runners set XDG_CONFIG_HOME, and then Swift looks there
+          gh release download ios-27.1 --repo quietbox-dpi/ios-sdk --pattern darwin.artifactbundle.tar.zst --output - | tar -x --zstd -C ~/.swiftpm/swift-sdks
+        env:
+          GH_TOKEN: ${{ secrets.IOS_SDK_TOKEN }}
+      - name: Set the version from the tag
+        if: github.ref_type == 'tag'
+        run: sed -i "s|^<dict>|<dict><key>CFBundleShortVersionString</key><string>${GITHUB_REF_NAME#v}</string>|" Support/*-Info.plist
+      - run: mkdir out
+      - run: make ipa && mv xtool/QuietboxApp.ipa out/quietbox-local-proxy.ipa
+        if: inputs.variant != 'paid'
+      - run: make ipa PAID=1 && mv xtool/QuietboxApp.ipa out/quietbox-paid.ipa
+        if: inputs.variant != 'local-proxy'
+      - name: Check that only the paid .ipa has the tunnel
+        run: |
+          for ipa in out/*.ipa; do
+            unzip -l "$ipa"
+            count=$(unzip -l "$ipa" | grep -c 'PlugIns/QuietboxTunnel.appex/QuietboxTunnel$' || true)
+            [ "$count" = "$([ "$ipa" = out/quietbox-paid.ipa ] && echo 1 || echo 0)" ]
+          done
+      - uses: actions/upload-artifact@v7
+        if: inputs.variant != 'paid'
+        with:
+          name: quietbox-local-proxy
+          path: out/quietbox-local-proxy.ipa
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v7
+        if: inputs.variant != 'local-proxy'
+        with:
+          name: quietbox-paid
+          path: out/quietbox-paid.ipa
+          if-no-files-found: error
+
+  release:
+    if: github.event_name == 'push' && github.ref_type == 'tag'
+    needs: [test, ipa]
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          path: ipa
+          merge-multiple: true
+      - run: gh release create "$GITHUB_REF_NAME" ipa/*.ipa --repo "$GITHUB_REPOSITORY" --verify-tag --generate-notes
+        env:
+          GH_TOKEN: ${{ github.token }}

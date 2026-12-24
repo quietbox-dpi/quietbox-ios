@@ -1,0 +1,31 @@
+# Checks that the Xcode project still builds. Apart from CI, because Mac runners can take long to come.
+name: Xcode
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+    branches: [master]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: xcode-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: macos-26
+    steps:
+      - uses: actions/checkout@v7
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: quietbox-ffi
+      - run: rustup target add aarch64-apple-ios aarch64-apple-ios-sim
+      - run: brew install xcodegen
+      - run: make ipa
+      - run: make ipa PAID=1
+      - name: Build for the simulator
+        run: xcodebuild -project Quietbox.xcodeproj -scheme QuietboxPaid -destination 'generic/platform=iOS Simulator' -derivedDataPath build/xcode -quiet CODE_SIGNING_ALLOWED=NO build
