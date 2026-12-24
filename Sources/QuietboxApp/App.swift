@@ -8,19 +8,77 @@ struct QuietboxApp: App {
 
     var body: some Scene {
         WindowGroup {
-            TabView(selection: $tab) {
-                HomeView().tabItem { Label("Ana Sayfa", systemImage: "house") }.tag(0)
-                DNSView().tabItem { Label("DNS", systemImage: "server.rack") }.tag(1)
-                StrategiesView().tabItem { Label("Stratejiler", systemImage: "list.bullet") }.tag(2)
-                SettingsView().tabItem { Label("Ayarlar", systemImage: "gearshape") }.tag(3)
-                SetupView().tabItem { Label("Kurulum", systemImage: "wand.and.stars") }.tag(4)
+            VStack(spacing: 0) {
+                // all five stay mounted, so drafts and scroll positions survive a switch
+                ZStack {
+                    HomeView().shown(tab == 0)
+                    DNSView().shown(tab == 1)
+                    StrategiesView().shown(tab == 2)
+                    SettingsView().shown(tab == 3)
+                    SetupView().shown(tab == 4)
+                }
+                NavigationBar(tab: $tab)
             }
             .environmentObject(store)
             .environmentObject(tunnel)
-            .accentColor(Palette.primary)
+            .tint(Palette.primary)
             .preferredColorScheme(.dark)
             // a running proxy or tunnel read the file when it started
             .onChange(of: store.revision) { _ in Task { await tunnel.restart() } }
         }
+    }
+}
+
+private extension View {
+    func shown(_ visible: Bool) -> some View {
+        opacity(visible ? 1 : 0).disabled(!visible).accessibilityHidden(!visible)
+    }
+}
+
+/// Material 3 navigation bar: the indicator is behind the icon only.
+private struct NavigationBar: View {
+    @Binding var tab: Int
+
+    private static let items = [
+        ("Ana Sayfa", "house"),
+        ("DNS", "server.rack"),
+        ("Stratejiler", "list.bullet"),
+        ("Ayarlar", "gearshape"),
+        ("Kurulum", "wand.and.stars"),
+    ]
+
+    var body: some View {
+        HStack(spacing: 0) {
+            ForEach(Self.items.indices, id: \.self) { i in
+                let selected = tab == i
+                Button {
+                    // a hidden field would keep the keyboard up
+                    UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
+                    tab = i
+                } label: {
+                    VStack(spacing: 4) {
+                        Image(systemName: Self.items[i].1)
+                            .foregroundColor(selected ? Palette.onSecondaryContainer : Palette.onSurfaceVariant)
+                            .frame(width: 64, height: 32)
+                            .background(selected ? Palette.secondaryContainer : .clear)
+                            .clipShape(Capsule())
+                            .accessibilityHidden(true)
+                        Text(Self.items[i].0)
+                            .font(.caption.weight(.medium))
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.8)
+                            .foregroundColor(selected ? Palette.onSurface : Palette.onSurfaceVariant)
+                    }
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 12)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityAddTraits(selected ? .isSelected : [])
+            }
+        }
+        // five labels do not fit at larger sizes; the system tab bar does not scale them either
+        .dynamicTypeSize(...DynamicTypeSize.xxLarge)
+        .background(Palette.surfaceContainer.ignoresSafeArea())
     }
 }
