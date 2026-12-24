@@ -1,0 +1,4 @@
+.build/
+xtool/
+rust/target/
+.bsp/

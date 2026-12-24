@@ -1,0 +1,15 @@
+[package]
+name = "quietbox-ios"
+version = "0.1.0"
+edition = "2024"
+
+[lib]
+crate-type = ["staticlib", "rlib"]
+
+[dependencies]
+core-engine = { git = "https://github.com/quietbox-dpi/quietbox-core" }
+tokio = { version = "1.55", features = ["rt-multi-thread", "net"] }
+
+[profile.release]
+lto = "thin"
+panic = "abort"
