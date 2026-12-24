@@ -1,4 +1,5 @@
-# Checks that the Xcode project still builds. Apart from CI, because Mac runners can take long to come.
+# CI compiles the code on Linux, so this only checks that XcodeGen accepts the project.
+# It misses wrong build settings: after changing those, start the Mac build with "Run workflow".
 name: Xcode
 
 on:
@@ -11,12 +12,32 @@ on:
 permissions:
   contents: read
 
-concurrency:
-  group: xcode-${{ github.ref }}
-  cancel-in-progress: true
-
 jobs:
-  build:
+  project:
+    runs-on: ubuntu-24.04
+    env:
+      XCODEGEN: 2.49.1
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/cache@v6
+        id: cache
+        with:
+          path: ~/xcodegen
+          key: xcodegen-${{ env.XCODEGEN }}-ubuntu-24.04
+      # there is no release of it for Linux
+      - name: Build XcodeGen
+        if: steps.cache.outputs.cache-hit != 'true'
+        run: |
+          git clone --depth 1 --branch "$XCODEGEN" https://github.com/yonaskolb/XcodeGen.git "$RUNNER_TEMP/xcodegen"
+          cd "$RUNNER_TEMP/xcodegen"
+          swift build -c release --product xcodegen
+          mkdir ~/xcodegen
+          cp -R .build/release/xcodegen .build/release/XcodeGen_XcodeGenKit.* ~/xcodegen/
+      - run: ~/xcodegen/xcodegen
+
+  mac:
+    # Mac runners can take long to come
+    if: github.event_name == 'workflow_dispatch'
     runs-on: macos-26
     steps:
       - uses: actions/checkout@v7
