@@ -1,4 +1,7 @@
 .build/
 xtool/
-rust/target/
 .bsp/
+xtool.free.bak
+quietbox-ffi/target/
+Sources/QuietboxFFI/include/
+Sources/QuietboxFFI/lib/

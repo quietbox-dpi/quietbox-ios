@@ -1,0 +1,20 @@
+[package]
+name = "quietbox-ffi"
+version = "0.1.0"
+edition = "2024"
+
+[lib]
+crate-type = ["staticlib", "rlib"]
+
+[dependencies]
+core-engine = { git = "https://github.com/quietbox-dpi/quietbox-core" }
+dns-resolver = { git = "https://github.com/quietbox-dpi/quietbox-core" }
+blockcheck = { git = "https://github.com/quietbox-dpi/quietbox-core" }
+quietbox-common = { git = "https://github.com/quietbox-dpi/quietbox-common" }
+serde_json = "1"
+tokio = { version = "1.55", features = ["rt-multi-thread", "net", "macros", "sync", "io-util"] }
+
+[profile.release]
+lto = "thin"
+panic = "abort"
+strip = "debuginfo"
