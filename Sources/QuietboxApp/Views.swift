@@ -3,6 +3,7 @@ import UIKit
 
 /// Title, the last error and the content, scrollable.
 private struct Screen<Content: View>: View {
+    @Environment(\.palette) private var palette
     @EnvironmentObject var store: Store
     let title: String
     @ViewBuilder var content: Content
@@ -16,36 +17,37 @@ private struct Screen<Content: View>: View {
                 }
                 content
             }
-            .foregroundColor(Palette.onSurface)
+            .foregroundColor(palette.onSurface)
             .padding(Metrics.margin)
             .frame(maxWidth: .infinity, alignment: .leading)
         }
-        .background(Palette.surface.ignoresSafeArea())
+        .background(palette.surface.ignoresSafeArea())
     }
 }
 
 private enum CardTone {
     case normal, high, active, error
 
-    var background: Color {
+    func background(_ palette: Palette) -> Color {
         switch self {
-        case .normal: return Palette.surfaceContainer
-        case .high: return Palette.surfaceContainerHigh
-        case .active: return Palette.primaryContainer
+        case .normal: return palette.surfaceContainer
+        case .high: return palette.surfaceContainerHigh
+        case .active: return palette.primaryContainer
         case .error: return Palette.errorContainer
         }
     }
 
-    var foreground: Color {
+    func foreground(_ palette: Palette) -> Color {
         switch self {
-        case .normal, .high: return Palette.onSurface
-        case .active: return Palette.onPrimaryContainer
+        case .normal, .high: return palette.onSurface
+        case .active: return palette.onPrimaryContainer
         case .error: return Palette.onErrorContainer
         }
     }
 }
 
 private struct Card<Content: View>: View {
+    @Environment(\.palette) private var palette
     var tone = CardTone.normal
     var padding: CGFloat = 16
     @ViewBuilder var content: Content
@@ -54,15 +56,16 @@ private struct Card<Content: View>: View {
         VStack(alignment: .leading, spacing: 12) { content }
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(padding)
-            .foregroundColor(tone.foreground)
-            .background(tone.background)
+            .foregroundColor(tone.foreground(palette))
+            .background(tone.background(palette))
             .clipShape(RoundedRectangle(cornerRadius: Metrics.cardRadius, style: .continuous))
     }
 }
 
 private struct Hairline: View {
+    @Environment(\.palette) private var palette
     var body: some View {
-        Palette.outlineVariant.frame(height: 1).accessibilityHidden(true)
+        palette.outlineVariant.frame(height: 1).accessibilityHidden(true)
     }
 }
 
@@ -90,42 +93,46 @@ private struct ButtonLabel: View {
 }
 
 private struct PrimaryButton: View {
+    @Environment(\.palette) private var palette
     let title: String
     var icon: String?
     let action: () -> Void
 
     var body: some View {
         Button(action: action) { ButtonLabel(title: title, icon: icon) }
-            .buttonStyle(CapsuleButtonStyle(background: Palette.primary, foreground: Palette.onPrimary, fullWidth: true))
+            .buttonStyle(CapsuleButtonStyle(background: palette.primary, foreground: palette.onPrimary, fullWidth: true))
     }
 }
 
 private struct TonalButton: View {
+    @Environment(\.palette) private var palette
     let title: String
     var icon: String?
-    var background = Palette.secondaryContainer
-    var foreground = Palette.onSecondaryContainer
+    var background: Color?
+    var foreground: Color?
     let action: () -> Void
 
     var body: some View {
         Button(action: action) { ButtonLabel(title: title, icon: icon) }
-            .buttonStyle(CapsuleButtonStyle(background: background, foreground: foreground))
+            .buttonStyle(CapsuleButtonStyle(background: background ?? palette.secondaryContainer, foreground: foreground ?? palette.onSecondaryContainer))
     }
 }
 
 private struct TextButton: View {
+    @Environment(\.palette) private var palette
     let title: String
     let action: () -> Void
 
     var body: some View {
-        Button(title, action: action).buttonStyle(CapsuleButtonStyle(foreground: Palette.primary))
+        Button(title, action: action).buttonStyle(CapsuleButtonStyle(foreground: palette.primary))
     }
 }
 
 private struct Badge: View {
+    @Environment(\.palette) private var palette
     let text: String
-    var background = Palette.secondaryContainer
-    var foreground = Palette.onSecondaryContainer
+    var background: Color?
+    var foreground: Color?
 
     var body: some View {
         Text(text)
@@ -133,8 +140,8 @@ private struct Badge: View {
             .lineLimit(1)
             .padding(.horizontal, 8)
             .padding(.vertical, 4)
-            .foregroundColor(foreground)
-            .background(background)
+            .foregroundColor(foreground ?? palette.onSecondaryContainer)
+            .background(background ?? palette.secondaryContainer)
             .clipShape(Capsule())
             // a long text beside it wraps first
             .layoutPriority(1)
@@ -142,6 +149,7 @@ private struct Badge: View {
 }
 
 private struct Field: View {
+    @Environment(\.palette) private var palette
     var label: String?
     let placeholder: String
     @Binding var text: String
@@ -151,16 +159,16 @@ private struct Field: View {
         let shape = RoundedRectangle(cornerRadius: Metrics.fieldRadius, style: .continuous)
         VStack(alignment: .leading, spacing: 8) {
             if let label {
-                Text(label).font(.subheadline).foregroundColor(Palette.onSurfaceVariant).accessibilityHidden(true)
+                Text(label).font(.subheadline).foregroundColor(palette.onSurfaceVariant).accessibilityHidden(true)
             }
-            TextField(label ?? placeholder, text: $text, prompt: Text(placeholder).foregroundColor(Palette.onSurfaceVariant.opacity(0.7)))
+            TextField(label ?? placeholder, text: $text, prompt: Text(placeholder).foregroundColor(palette.onSurfaceVariant.opacity(0.7)))
                 .focused($focused)
                 .autocapitalization(.none)
                 .disableAutocorrection(true)
-                .foregroundColor(Palette.onSurface)
+                .foregroundColor(palette.onSurface)
                 .padding(14)
-                .background(Palette.surfaceContainerHigh, in: shape)
-                .overlay(shape.strokeBorder(focused ? Palette.primary : Palette.outlineVariant))
+                .background(palette.surfaceContainerHigh, in: shape)
+                .overlay(shape.strokeBorder(focused ? palette.primary : palette.outlineVariant))
                 // the padding is not part of the text field
                 .contentShape(shape)
                 .onTapGesture { focused = true }
@@ -169,12 +177,13 @@ private struct Field: View {
 }
 
 private struct InfoRow<Value: View>: View {
+    @Environment(\.palette) private var palette
     let label: String
     @ViewBuilder var value: Value
 
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: 16) {
-            Text(label).foregroundColor(Palette.onSurfaceVariant)
+            Text(label).foregroundColor(palette.onSurfaceVariant)
             Spacer(minLength: 0)
             value.multilineTextAlignment(.trailing)
         }
@@ -199,6 +208,7 @@ private struct TechnicalDetails: View {
 }
 
 private struct HelpRow: View {
+    @Environment(\.palette) private var palette
     let icon: String
     let title: String
     let text: String
@@ -206,21 +216,55 @@ private struct HelpRow: View {
     var body: some View {
         HStack(alignment: .top, spacing: 12) {
             Image(systemName: icon)
-                .foregroundColor(Palette.primary)
+                .foregroundColor(palette.primary)
                 .frame(width: 24)
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 4) {
                 Text(title).font(.subheadline.weight(.medium))
-                Text(text).font(.subheadline).foregroundColor(Palette.onSurfaceVariant)
+                Text(text).font(.subheadline).foregroundColor(palette.onSurfaceVariant)
             }
         }
     }
 }
 
-private let silentAudioNote = "Arka planda açık kalabilmek için quietbox sessiz ses çalar. Uygulamayı kapatırsanız proxy durur."
+private extension KeepAliveMethod {
+    var title: String {
+        switch self {
+        case .audio: return "Sessiz ses"
+        case .location: return "Konum"
+        }
+    }
+
+    var detail: String {
+        switch self {
+        case .audio: return "Duyulmayan bir ses çalar. Aramalar ve ses kullanan bazı uygulamalar bunu kesebilir."
+        case .location: return "Sese dokunmaz ama daha çok pil harcar. Konum izni ister ve iOS konum göstergesini açar. Konumunuz kaydedilmez."
+        }
+    }
+
+    var note: String {
+        switch self {
+        case .audio: return "Arka planda açık kalabilmek için quietbox sessiz ses çalar. Uygulamayı kapatırsanız proxy durur."
+        case .location: return "Arka planda açık kalabilmek için quietbox konum hizmetini kullanır. Uygulamayı kapatırsanız proxy durur."
+        }
+    }
+}
+
+private struct SelectionMark: View {
+    @Environment(\.palette) private var palette
+    let selected: Bool
+
+    var body: some View {
+        Image(systemName: selected ? "checkmark.circle.fill" : "circle")
+            .foregroundColor(selected ? palette.primary : palette.onSurfaceVariant)
+            .frame(width: 28, alignment: .leading)
+            .accessibilityHidden(true)
+    }
+}
 
 /// One line while the proxy is stopped; the address comes to the front once it runs.
 private struct ProxyHelp: View {
+    @Environment(\.palette) private var palette
     @EnvironmentObject var tunnel: TunnelManager
     @State private var copied = false
 
@@ -245,9 +289,9 @@ private struct ProxyHelp: View {
                 .font(.subheadline)
             }
             if tunnel.running {
-                Text(silentAudioNote)
+                Text(tunnel.keepAliveMethod.note)
                     .font(.footnote)
-                    .foregroundColor(Palette.onSurfaceVariant)
+                    .foregroundColor(palette.onSurfaceVariant)
                     .padding(.horizontal, 16)
             }
         }
@@ -260,7 +304,7 @@ private struct ProxyHelp: View {
                 .font(.footnote.monospaced())
                 .padding(.horizontal, 12)
                 .frame(maxWidth: .infinity, minHeight: 44)
-                .background(Palette.surfaceContainerHighest)
+                .background(palette.surfaceContainerHighest)
                 .clipShape(Capsule())
             TonalButton(title: copied ? "Kopyalandı" : "Adresi kopyala", icon: copied ? "checkmark" : "doc.on.doc") {
                 UIPasteboard.general.string = "socks5://127.0.0.1:\(tunnel.port)"
@@ -274,6 +318,8 @@ private struct ProxyHelp: View {
 }
 
 struct HomeView: View {
+    @Environment(\.palette) private var palette
+    let openSetup: () -> Void
     @EnvironmentObject var store: Store
     @EnvironmentObject var tunnel: TunnelManager
     @Environment(\.horizontalSizeClass) private var sizeClass
@@ -300,8 +346,8 @@ struct HomeView: View {
                 Image(systemName: tunnel.running ? "checkmark.shield.fill" : "shield.slash")
                     .font(.title2)
                     .frame(width: 48, height: 48)
-                    .foregroundColor(tunnel.running ? Palette.onPrimary : Palette.onSecondaryContainer)
-                    .background(tunnel.running ? Palette.primary : Palette.secondaryContainer)
+                    .foregroundColor(tunnel.running ? palette.onPrimary : palette.onSecondaryContainer)
+                    .background(tunnel.running ? palette.primary : palette.secondaryContainer)
                     .clipShape(Circle())
                     .accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 4) {
@@ -335,7 +381,8 @@ struct HomeView: View {
                             if profile.domains.isEmpty { Badge(text: "Tüm siteler") } else { Text(String(profile.domains.count)) }
                         }
                     } else {
-                        Text("En iyi stratejiyi bulmak için Kurulum sekmesini kullanın.").font(.footnote)
+                        Text("Kurulum, bağlantınızda işe yarayan stratejiyi bulur.").font(.footnote)
+                        TonalButton(title: "Kurulumu başlat", icon: "wand.and.stars", action: openSetup)
                     }
                     TechnicalDetails(lines: [c.dns_server] + (profile.map { [$0.strategy] } ?? []))
                 }
@@ -348,6 +395,7 @@ struct HomeView: View {
 }
 
 struct DNSView: View {
+    @Environment(\.palette) private var palette
     @EnvironmentObject var store: Store
     @State private var custom = ""
 
@@ -368,7 +416,7 @@ struct DNSView: View {
                 Text("Özel sunucu").font(.headline)
                 Text("DoH için https://…, DoT için tls://… ya da bir IP adresi girin.")
                     .font(.footnote)
-                    .foregroundColor(Palette.onSurfaceVariant)
+                    .foregroundColor(palette.onSurfaceVariant)
                 AdaptiveRow {
                     Field(placeholder: "Sunucu adresi", text: $custom)
                     TonalButton(title: "Ekle", icon: "plus") { add() }
@@ -383,19 +431,16 @@ struct DNSView: View {
         let selected = store.config?.dns_server == s.spec
         return Button { store.edit { $0.dns_server = s.spec } } label: {
             HStack(spacing: 8) {
-                Image(systemName: selected ? "checkmark.circle.fill" : "circle")
-                    .foregroundColor(selected ? Palette.primary : Palette.onSurfaceVariant)
-                    .frame(width: 28, alignment: .leading)
-                    .accessibilityHidden(true)
+                SelectionMark(selected: selected)
                 Text(s.name)
-                Badge(text: s.protocol, background: Palette.surfaceContainerHighest, foreground: Palette.onSurfaceVariant)
+                Badge(text: s.protocol, background: palette.surfaceContainerHighest, foreground: palette.onSurfaceVariant)
                 Spacer(minLength: 0)
                 if s.best { Badge(text: "En iyi") }
                 if s.poisoned { Badge(text: "Müdahale", background: Palette.errorContainer, foreground: Palette.onErrorContainer) }
                 if s.measured {
                     Text(s.ms.map { "\($0) ms" } ?? "Yanıt yok")
                         .font(.footnote.monospacedDigit())
-                        .foregroundColor(Palette.onSurfaceVariant)
+                        .foregroundColor(s.ms == nil ? Palette.error : palette.onSurfaceVariant)
                         .lineLimit(1)
                         .layoutPriority(1)
                 }
@@ -419,6 +464,7 @@ struct DNSView: View {
 }
 
 struct StrategiesView: View {
+    @Environment(\.palette) private var palette
     @EnvironmentObject var store: Store
     @State private var name = ""
     @State private var strategy = ""
@@ -428,13 +474,16 @@ struct StrategiesView: View {
     var body: some View {
         Screen(title: "Stratejiler") {
             Text("Etkin profil, stratejisini tüm sitelere veya yalnızca kendi alan adlarına uygular.")
+            if store.config?.profiles.isEmpty == true {
+                Card { Text("Henüz profil yok. Kurulum sizin için bir tane oluşturur; isterseniz aşağıdan kendiniz de ekleyebilirsiniz.") }
+            }
             ForEach(store.config?.profiles ?? [], id: \.name) { p in
                 let active = store.config?.active == p.name
                 Card(tone: active ? .active : .normal) {
                     HStack {
                         Text(shownProfile(p.name)).font(.headline)
                         Spacer()
-                        if active { Badge(text: "Etkin", background: Palette.primary, foreground: Palette.onPrimary) }
+                        if active { Badge(text: "Etkin", background: palette.primary, foreground: palette.onPrimary) }
                     }
                     Text(p.domains.isEmpty ? "Tüm siteler" : "\(p.domains.count) alan adı")
                     TechnicalDetails(lines: [p.strategy])
@@ -453,7 +502,7 @@ struct StrategiesView: View {
             Card {
                 Text("Yeni profil").font(.headline)
                 Field(label: "Profil adı", placeholder: "Örn. Ev", text: $name)
-                Field(label: "Strateji", placeholder: "--split-pos=1,midsld", text: $strategy)
+                Field(label: "Strateji bayrakları", placeholder: "--split-pos=1,midsld", text: $strategy)
                 TonalButton(title: "Kaydet") { add() }
                     .disabled(name.isEmpty || strategy.isEmpty)
                     .frame(maxWidth: .infinity, alignment: .trailing)
@@ -487,13 +536,17 @@ struct StrategiesView: View {
 }
 
 struct SettingsView: View {
+    @Environment(\.palette) private var palette
+    @EnvironmentObject var store: Store
     @EnvironmentObject var tunnel: TunnelManager
     @State private var port = ""
+    @State private var accent = ""
 
     private var validPort: UInt16? { UInt16(port).flatMap { $0 >= 1024 ? $0 : nil } }
 
     var body: some View {
         Screen(title: "Ayarlar") {
+            appearance
             Card {
                 Text("Mod").font(.headline)
                 Text(tunnel.mode == .tunnel ? "Sistem tüneli (ücretli Apple Developer hesabı)" : "Yerel SOCKS5 / HTTP proxy")
@@ -502,12 +555,12 @@ struct SettingsView: View {
                 Text("Proxy portu").font(.headline)
                 Text("Yerel proxy'nin bağlantıları dinlediği port. Değiştirirseniz proxy'yi kullanan uygulamalarda da güncelleyin.")
                     .font(.footnote)
-                    .foregroundColor(Palette.onSurfaceVariant)
+                    .foregroundColor(palette.onSurfaceVariant)
                 Field(placeholder: String(tunnel.port), text: $port)
                     .keyboardType(.numberPad)
                 Text("1024–65535 arasında bir sayı girin.")
                     .font(.footnote)
-                    .foregroundColor(port.isEmpty || validPort != nil ? Palette.onSurfaceVariant : Palette.error)
+                    .foregroundColor(port.isEmpty || validPort != nil ? palette.onSurfaceVariant : Palette.error)
                 TonalButton(title: "Uygula") {
                     guard let p = validPort else { return }
                     tunnel.port = p
@@ -517,61 +570,144 @@ struct SettingsView: View {
                 .disabled(validPort == nil)
                 .frame(maxWidth: .infinity, alignment: .trailing)
             }
+            if tunnel.mode == .proxy { background }
             Card {
                 Text("Hakkında").font(.headline)
                 InfoRow(label: "Uygulama") { Text("quietbox") }
                 if let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String {
                     InfoRow(label: "Sürüm") { Text(version) }
                 }
-                if tunnel.mode == .proxy {
-                    Text(silentAudioNote).font(.footnote).foregroundColor(Palette.onSurfaceVariant)
+            }
+        }
+    }
+
+    private var appearance: some View {
+        Card {
+            let current = store.config.flatMap { Accent.parse($0.accent) } ?? Accent.fallback
+            Text("Görünüm").font(.headline)
+            Text("Vurgu rengi")
+            LazyVGrid(columns: [GridItem(.adaptive(minimum: 44))], alignment: .leading, spacing: 8) {
+                ForEach(Accent.presets, id: \.rgb) { preset in
+                    let selected = preset.rgb == current
+                    Button { setAccent(preset.rgb) } label: {
+                        Circle()
+                            .fill(Color(hex: preset.rgb))
+                            .frame(width: 32, height: 32)
+                            .overlay {
+                                if selected { Image(systemName: "checkmark").font(.footnote.bold()).foregroundColor(palette.onPrimary) }
+                            }
+                            .padding(4)
+                            .overlay(Circle().strokeBorder(selected ? palette.onSurface : .clear, lineWidth: 2))
+                            .frame(width: 44, height: 44)
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel(preset.name)
+                    .accessibilityAddTraits(selected ? .isSelected : [])
                 }
+            }
+            Hairline()
+            Field(label: "Özel renk", placeholder: Accent.hex(current), text: $accent)
+            Text("#9BD48A gibi altı haneli bir kod girin.")
+                .font(.footnote)
+                .foregroundColor(accent.isEmpty || Accent.parse(accent) != nil ? palette.onSurfaceVariant : Palette.error)
+            TonalButton(title: "Uygula") {
+                if let rgb = Accent.parse(accent), setAccent(rgb) { accent = "" }
+            }
+            .disabled(Accent.parse(accent) == nil)
+            .frame(maxWidth: .infinity, alignment: .trailing)
+        }
+    }
+
+    @discardableResult
+    private func setAccent(_ rgb: UInt32) -> Bool {
+        store.edit { $0.accent = Accent.hex(rgb) }
+    }
+
+    private var background: some View {
+        Card {
+            Text("Arka planda çalışma").font(.headline)
+            Text("iOS arka plandaki uygulamaları durdurur. Proxy'nin açık kalması için bir yöntem seçin.")
+                .font(.footnote)
+                .foregroundColor(palette.onSurfaceVariant)
+            ForEach(KeepAliveMethod.allCases, id: \.self) { method in
+                let selected = tunnel.keepAliveMethod == method
+                Button { tunnel.keepAliveMethod = method } label: {
+                    HStack(spacing: 8) {
+                        SelectionMark(selected: selected)
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text(method.title)
+                            Text(method.detail).font(.footnote).foregroundColor(palette.onSurfaceVariant)
+                        }
+                        Spacer(minLength: 0)
+                    }
+                    .multilineTextAlignment(.leading)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityAddTraits(selected ? .isSelected : [])
+            }
+            if tunnel.locationDenied {
+                Text("Konum izni yok, sessiz ses kullanılıyor. İzni iOS Ayarlar › Gizlilik › Konum Servisleri bölümünden verebilirsiniz.")
+                    .font(.footnote)
+                    .foregroundColor(Palette.error)
             }
         }
     }
 }
 
 struct SetupView: View {
+    @Environment(\.palette) private var palette
     @EnvironmentObject var store: Store
     @EnvironmentObject var tunnel: TunnelManager
+    /// Leaves the welcome screen; nil in the Kurulum tab.
+    var finish: (() -> Void)?
 
     var body: some View {
-        Screen(title: "Kurulum") {
+        Screen(title: finish == nil ? "Kurulum" : "quietbox'a hoş geldiniz") {
             Text("Bağlantınızda nelerin engellendiğini ve bunların nasıl açılacağını bulur. Başlamadan önce diğer VPN'leri kapatın ve bitene kadar uygulamada kalın.")
             if store.scanning {
                 Card {
                     Text(store.step)
-                    ProgressView(value: store.progress).tint(Palette.primary)
+                    ProgressView(value: store.progress).tint(palette.primary)
                     TextButton(title: "Vazgeç") { store.cancelScan() }
                 }
+            } else if let result = store.result {
+                Card(tone: .active) { Text(result) }
+                if let finish { PrimaryButton(title: "Ana Sayfa'ya geç", action: finish) }
+                TonalButton(title: "Tekrar çalıştır") { store.scan() }
             } else {
                 PrimaryButton(title: "Başlat") { store.scan() }
-            }
-            if let result = store.result {
-                Card(tone: .active) { Text(result) }
+                if let finish {
+                    TextButton(title: "Atla, kendim ayarlayacağım", action: finish).frame(maxWidth: .infinity)
+                }
             }
             Text("Test edilecek siteler").font(.headline)
             ForEach(Array((store.config?.categories ?? []).enumerated()), id: \.offset) { i, c in
-                Card {
-                    Toggle(shownCategory(c.name), isOn: Binding(get: { c.enabled }, set: { _ in store.toggle(category: i) }))
-                        .font(.headline)
-                    if !c.probes.isEmpty { Hairline() }
-                    ForEach(c.probes, id: \.domain) { p in
-                        Toggle(isOn: Binding(get: { p.enabled }, set: { _ in store.toggle(category: i, domain: p.domain) })) {
-                            VStack(alignment: .leading, spacing: 4) {
-                                Text(p.domain).font(.subheadline)
-                                if let state = store.sites[p.domain] {
-                                    Text(state).font(.footnote).foregroundColor(Palette.onSurfaceVariant)
+                if finish == nil || !c.probes.isEmpty {
+                    Card {
+                        Toggle(shownCategory(c.name), isOn: Binding(get: { c.enabled }, set: { _ in store.toggle(category: i) }))
+                            .font(.headline)
+                        // the welcome screen only asks for categories
+                        let probes = finish == nil ? c.probes : []
+                        if !probes.isEmpty { Hairline() }
+                        ForEach(probes, id: \.domain) { p in
+                            Toggle(isOn: Binding(get: { p.enabled }, set: { _ in store.toggle(category: i, domain: p.domain) })) {
+                                VStack(alignment: .leading, spacing: 4) {
+                                    Text(p.domain).font(.subheadline)
+                                    if let state = store.sites[p.domain] {
+                                        Text(state).font(.footnote).foregroundColor(palette.onSurfaceVariant)
+                                    }
                                 }
                             }
+                            .padding(.leading, 16)
+                            .disabled(!c.enabled)
                         }
-                        .padding(.leading, 16)
-                        .disabled(!c.enabled)
                     }
                 }
             }
             .disabled(store.scanning)
-            if tunnel.mode == .proxy {
+            if finish == nil && tunnel.mode == .proxy {
                 ProxyHelp()
             }
         }

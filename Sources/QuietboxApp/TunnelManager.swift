@@ -1,7 +1,11 @@
 import AVFoundation
+import CoreLocation
 import NetworkExtension
 import QuietboxFFI
 import QuietboxShared
+
+/// What keeps the local proxy running in the background.
+enum KeepAliveMethod: String, CaseIterable { case audio, location }
 
 /// Starts the system-wide tunnel if this build may have one, the local proxy otherwise.
 @MainActor
@@ -15,8 +19,24 @@ final class TunnelManager: ObservableObject {
         didSet { UserDefaults.standard.set(Int(port), forKey: "port") }
     }
 
+    @Published var keepAliveMethod: KeepAliveMethod {
+        didSet {
+            guard keepAliveMethod != oldValue else { return }
+            UserDefaults.standard.set(keepAliveMethod.rawValue, forKey: "keepAlive")
+            if keepAliveMethod == .location { locationDenied = false }
+            if running && mode == .proxy {
+                keepAlive(oldValue, on: false)
+                keepAlive(keepAliveMethod, on: true)
+            } else if keepAliveMethod == .location {
+                location.authorize()
+            }
+        }
+    }
+    @Published private(set) var locationDenied = false
+
     private var manager: NETunnelProviderManager?
-    private let keepAlive = KeepAlive()
+    private let audio = SilentAudio()
+    private let location = BackgroundLocation()
 
     /// The extension is only in paid builds; a profile without the entitlement means it was signed away.
     private static let tunnelID: String? = {
@@ -30,6 +50,15 @@ final class TunnelManager: ObservableObject {
         mode = Self.tunnelID == nil ? .proxy : .tunnel
         let saved = UserDefaults.standard.integer(forKey: "port")
         port = UInt16(exactly: saved).flatMap { $0 >= 1024 ? $0 : nil } ?? Shared.defaultPort
+        keepAliveMethod = UserDefaults.standard.string(forKey: "keepAlive").flatMap(KeepAliveMethod.init) ?? .audio
+        location.onDenied = { [weak self] in
+            Task { @MainActor in
+                // without permission nothing would keep the proxy running
+                guard let self, self.keepAliveMethod == .location else { return }
+                self.keepAliveMethod = .audio
+                self.locationDenied = true
+            }
+        }
         if mode == .tunnel {
             NotificationCenter.default.addObserver(forName: .NEVPNStatusDidChange, object: nil, queue: .main) { [weak self] n in
                 guard let status = (n.object as? NEVPNConnection)?.status else { return }
@@ -57,7 +86,7 @@ final class TunnelManager: ObservableObject {
             running = false
         } else {
             running = true
-            keepAlive.start()
+            keepAlive(keepAliveMethod, on: true)
         }
     }
 
@@ -66,8 +95,15 @@ final class TunnelManager: ObservableObject {
             manager?.connection.stopVPNTunnel()
         } else {
             qb_proxy_stop()
-            keepAlive.stop()
+            keepAlive(keepAliveMethod, on: false)
             running = false
+        }
+    }
+
+    private func keepAlive(_ method: KeepAliveMethod, on: Bool) {
+        switch method {
+        case .audio: on ? audio.start() : audio.stop()
+        case .location: on ? location.start() : location.stop()
         }
     }
 
@@ -100,7 +136,7 @@ final class TunnelManager: ObservableObject {
 }
 
 /// iOS suspends a background app, and the proxy with it, unless it is playing audio. So play silence.
-private final class KeepAlive {
+private final class SilentAudio {
     private let engine = AVAudioEngine()
     private let player = AVAudioPlayerNode()
     private var observer: NSObjectProtocol?
@@ -140,5 +176,49 @@ private final class KeepAlive {
         player.stop()
         player.scheduleBuffer(buffer, at: nil, options: .loops)
         player.play()
+    }
+}
+
+/// The other way to stay awake: an app that gets location updates is not suspended. The locations are never read.
+private final class BackgroundLocation: NSObject, CLLocationManagerDelegate {
+    var onDenied: (() -> Void)?
+    private let manager = CLLocationManager()
+    private var active = false
+
+    override init() {
+        super.init()
+        // Significant-change updates only wake an app. Since iOS 16.4 a distance filter, a low accuracy
+        // or a hidden indicator lets iOS suspend it all the same.
+        manager.desiredAccuracy = kCLLocationAccuracyHundredMeters
+        manager.pausesLocationUpdatesAutomatically = false
+        manager.allowsBackgroundLocationUpdates = true
+        manager.showsBackgroundLocationIndicator = true
+        manager.delegate = self
+    }
+
+    func start() {
+        active = true
+        authorize()
+    }
+
+    func stop() {
+        active = false
+        manager.stopUpdatingLocation()
+    }
+
+    /// "When in use" is enough for updates that begin in the foreground. Asks only the first time.
+    func authorize() {
+        manager.requestWhenInUseAuthorization()
+        update()
+    }
+
+    func locationManagerDidChangeAuthorization(_ manager: CLLocationManager) { update() }
+
+    private func update() {
+        switch manager.authorizationStatus {
+        case .notDetermined: break
+        case .authorizedAlways, .authorizedWhenInUse: if active { manager.startUpdatingLocation() }
+        default: onDenied?()
+        }
     }
 }

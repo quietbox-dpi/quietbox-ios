@@ -1,24 +1,55 @@
 import SwiftUI
 
-/// The dark tonal scheme the desktop app derives from its default accent (theme.slint there).
-enum Palette {
-    static let primary = Color(hex: 0x9BD48A)
-    static let onPrimary = Color(hex: 0x16380C)
-    static let primaryContainer = Color(hex: 0x314C28)
-    static let onPrimaryContainer = Color(hex: 0xBAF0A9)
-    static let secondaryContainer = Color(hex: 0x3A4B34)
-    static let onSecondaryContainer = Color(hex: 0xD5E8CE)
-    static let surface = Color(hex: 0x11150E)
-    static let surfaceContainerLow = Color(hex: 0x181D16)
-    static let surfaceContainer = Color(hex: 0x1C211A)
-    static let surfaceContainerHigh = Color(hex: 0x272B25)
-    static let surfaceContainerHighest = Color(hex: 0x323630)
-    static let onSurface = Color(hex: 0xE0E3DD)
-    static let onSurfaceVariant = Color(hex: 0xC2C9BE)
-    static let outlineVariant = Color(hex: 0x42493F)
+/// The dark tonal scheme of the desktop app, in the user's accent colour.
+struct Palette {
+    let primary: Color
+    let onPrimary: Color
+    let primaryContainer: Color
+    let onPrimaryContainer: Color
+    let secondaryContainer: Color
+    let onSecondaryContainer: Color
+    let surface: Color
+    let surfaceContainerLow: Color
+    let surfaceContainer: Color
+    let surfaceContainerHigh: Color
+    let surfaceContainerHighest: Color
+    let onSurface: Color
+    let onSurfaceVariant: Color
+    let outlineVariant: Color
+    // Material keeps these the same for every accent
     static let error = Color(hex: 0xF2B8B5)
     static let errorContainer = Color(hex: 0x8C1D18)
     static let onErrorContainer = Color(hex: 0xF9DEDC)
+
+    init(accent: String?) {
+        let seed = accent.flatMap(Accent.parse) ?? Accent.fallback
+        func shift(_ rgb: UInt32) -> Color { Color(hex: Accent.shift(rgb, seed: seed)) }
+        primary = shift(0x80D4C8)
+        onPrimary = shift(0x0A3731)
+        primaryContainer = shift(0x264C46)
+        onPrimaryContainer = shift(0x9CF1E4)
+        secondaryContainer = shift(0x334B47)
+        onSecondaryContainer = shift(0xCCE8E3)
+        surface = shift(0x0E1513)
+        surfaceContainerLow = shift(0x161D1C)
+        surfaceContainer = shift(0x1A2120)
+        surfaceContainerHigh = shift(0x252B2A)
+        surfaceContainerHighest = shift(0x303635)
+        onSurface = shift(0xDDE4E1)
+        onSurfaceVariant = shift(0xBEC9C6)
+        outlineVariant = shift(0x3F4947)
+    }
+}
+
+private struct PaletteKey: EnvironmentKey {
+    static let defaultValue = Palette(accent: nil)
+}
+
+extension EnvironmentValues {
+    var palette: Palette {
+        get { self[PaletteKey.self] }
+        set { self[PaletteKey.self] = newValue }
+    }
 }
 
 enum Metrics {
@@ -29,6 +60,7 @@ enum Metrics {
 
 struct CapsuleButtonStyle: ButtonStyle {
     @Environment(\.isEnabled) private var enabled
+    @Environment(\.palette) private var palette
     var background = Color.clear
     let foreground: Color
     var fullWidth = false
@@ -38,8 +70,8 @@ struct CapsuleButtonStyle: ButtonStyle {
             .font(fullWidth ? .headline : .subheadline.weight(.medium))
             .padding(.horizontal, 16)
             .frame(maxWidth: fullWidth ? .infinity : nil, minHeight: fullWidth ? 52 : 44)
-            .foregroundColor(enabled ? foreground : Palette.onSurface.opacity(0.38))
-            .background(enabled || background == .clear ? background : Palette.onSurface.opacity(0.12))
+            .foregroundColor(enabled ? foreground : palette.onSurface.opacity(0.38))
+            .background(enabled || background == .clear ? background : palette.onSurface.opacity(0.12))
             .clipShape(Capsule())
             .contentShape(Capsule())
             .opacity(configuration.isPressed ? 0.7 : 1)

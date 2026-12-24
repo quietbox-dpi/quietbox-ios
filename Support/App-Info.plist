@@ -6,10 +6,15 @@
 	<string>quietbox</string>
 	<key>CFBundleDevelopmentRegion</key>
 	<string>tr</string>
-	<!-- keeps the local proxy running while another app is in front -->
+	<!-- either one keeps the local proxy running while another app is in front; the user picks -->
 	<key>UIBackgroundModes</key>
 	<array>
 		<string>audio</string>
+		<string>location</string>
 	</array>
+	<key>NSLocationWhenInUseUsageDescription</key>
+	<string>Yerel proxy'nin arka planda açık kalması için kullanılır. Konumunuz kaydedilmez ve hiçbir yere gönderilmez.</string>
+	<key>NSLocationAlwaysAndWhenInUseUsageDescription</key>
+	<string>Yerel proxy'nin arka planda açık kalması için kullanılır. Konumunuz kaydedilmez ve hiçbir yere gönderilmez.</string>
 </dict>
 </plist>

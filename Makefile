@@ -23,5 +23,8 @@ lib:
 
 test:
 	cargo test --manifest-path quietbox-ffi/Cargo.toml
+	mkdir -p .build
+	swiftc Sources/QuietboxApp/Accent.swift scripts/accent-check/main.swift -o .build/accent-check
+	.build/accent-check
 
 .PHONY: ipa run lib test

@@ -20,7 +20,7 @@ In the app, run **Kurulum** once, then press **Aç**. It listens on `127.0.0.1:1
 - **Wi-Fi**: Settings → Wi-Fi → your network → HTTP Proxy → Manual, `127.0.0.1`, port `1080`. Turn it off again when you stop quietbox. Does not cover mobile data.
 - **Potatso / Shadowrocket**: add a SOCKS5 server `127.0.0.1:1080`. These are VPNs, so they also capture quietbox's own connections. Route only the blocked domains (`DOMAIN-SUFFIX` rules) to the proxy and leave `FINAL,DIRECT`; a global rule will loop.
 
-The app plays silence so iOS keeps it running in the background. Swiping it away stops the proxy.
+iOS suspends background apps, so the app plays silence to keep running. **Ayarlar** can switch that to location updates, which leave the audio alone but use more battery; the location itself is never read. Swiping the app away stops the proxy.
 
 ## Paid Apple Developer account: system tunnel
 
@@ -45,5 +45,5 @@ The tunnel routes no packets. It runs the same proxy inside the extension and se
 
 ## Development
 
-    make test       # Rust tests on the host
+    make test       # Rust tests and the accent colour check, on the host
     ./scripts/build-ios-lib.sh check
