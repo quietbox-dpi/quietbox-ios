@@ -11,6 +11,14 @@ public func qbTake(_ p: UnsafeMutablePointer<CChar>?) -> String? {
 public enum Shared {
     public static let defaultPort: UInt16 = 6767
 
+    /// iOS allows 256 open files by default; the proxy uses four per connection.
+    public static func raiseFileLimit() {
+        var limit = rlimit()
+        guard getrlimit(RLIMIT_NOFILE, &limit) == 0 else { return }
+        limit.rlim_cur = max(limit.rlim_cur, min(limit.rlim_max, 4096))
+        setrlimit(RLIMIT_NOFILE, &limit)
+    }
+
     /// The entitlements of the provisioning profile, nil if the build has none (unsigned, TrollStore).
     public static let profileEntitlements: [String: Any]? = {
         guard let url = Bundle.main.url(forResource: "embedded", withExtension: "mobileprovision"),

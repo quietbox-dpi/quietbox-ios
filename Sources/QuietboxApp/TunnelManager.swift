@@ -1,5 +1,6 @@
 import AVFoundation
 import CoreLocation
+import Network
 import NetworkExtension
 import QuietboxFFI
 import QuietboxShared
@@ -37,6 +38,8 @@ final class TunnelManager: ObservableObject {
     private var manager: NETunnelProviderManager?
     private let audio = SilentAudio()
     private let location = BackgroundLocation()
+    private let network = NWPathMonitor()
+    private var interface: UInt32?
 
     /// The extension is only in paid builds; a profile without the entitlement means it was signed away.
     private static let tunnelID: String? = {
@@ -60,6 +63,15 @@ final class TunnelManager: ObservableObject {
                 self.locationDenied = true
             }
         }
+        network.pathUpdateHandler = { [weak self] _ in
+            Task { @MainActor in
+                await self?.updateInterface()
+                // the old network can keep its address for a moment
+                try? await Task.sleep(nanoseconds: 2_000_000_000)
+                await self?.updateInterface()
+            }
+        }
+        network.start(queue: .main)
         if mode == .tunnel {
             NotificationCenter.default.addObserver(forName: .NEVPNStatusDidChange, object: nil, queue: .main) { [weak self] n in
                 guard let status = (n.object as? NEVPNConnection)?.status else { return }
@@ -72,6 +84,36 @@ final class TunnelManager: ObservableObject {
         }
     }
 
+    /// Another app's VPN (Potatso) would send the proxy's own connections back to the proxy, so they are
+    /// tied to Wi-Fi or mobile data.
+    private func updateInterface() async {
+        guard let name = Self.physicalInterface() else { return }
+        let index = if_nametoindex(name)
+        guard index != 0, index != interface else { return }
+        interface = index
+        qb_set_interface(name, index)
+        if running && mode == .proxy { await start() }
+    }
+
+    /// Wi-Fi or Ethernet (en*) if it has a routable address, else mobile data. By name, because
+    /// NWPathMonitor returns the VPN's utun even when told to leave VPNs out.
+    private static func physicalInterface() -> String? {
+        var list: UnsafeMutablePointer<ifaddrs>?
+        guard getifaddrs(&list) == 0 else { return nil }
+        defer { freeifaddrs(list) }
+        var names = Set<String>()
+        for entry in sequence(first: list, next: { $0?.pointee.ifa_next }) {
+            guard let entry = entry?.pointee, let address = entry.ifa_addr,
+                  Int32(entry.ifa_flags) & (IFF_UP | IFF_RUNNING) == IFF_UP | IFF_RUNNING,
+                  [AF_INET, AF_INET6].contains(Int32(address.pointee.sa_family)) else { continue }
+            var host = [CChar](repeating: 0, count: Int(NI_MAXHOST))
+            guard getnameinfo(address, socklen_t(address.pointee.sa_len), &host, socklen_t(host.count), nil, 0, NI_NUMERICHOST) == 0 else { continue }
+            let text = String(cString: host)
+            if !text.hasPrefix("169.254.") && !text.hasPrefix("fe80:") { names.insert(String(cString: entry.ifa_name)) }
+        }
+        return names.filter { $0.hasPrefix("en") }.min() ?? (names.contains("pdp_ip0") ? "pdp_ip0" : nil)
+    }
+
     func start() async {
         message = nil
         if mode == .tunnel, let id = Self.tunnelID {
@@ -82,6 +124,7 @@ final class TunnelManager: ObservableObject {
                 message = "Sistem tüneli başlatılamadı, yerel proxy kullanılıyor: \(error.localizedDescription)"
             }
         }
+        Shared.raiseFileLimit()
         if let failure = qbTake(qb_proxy_start(Shared.configPath, port, nil, nil)) {
             message = failure
             running = false

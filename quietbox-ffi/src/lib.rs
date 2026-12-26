@@ -1,10 +1,12 @@
 //! C interface to quietbox-core and quietbox-common, declared for Swift in `include/quietbox_ffi.h`.
 mod turkish;
+mod udp;
 
 use blockcheck::{Event, ProxyRunner, Status};
 use core_engine::{
     config::Profile,
     engine::{Engine, Verdict},
+    net,
     proxy,
     strategy::Kind,
 };
@@ -14,6 +16,7 @@ use serde_json::{Value, json};
 use std::{
     ffi::{CStr, CString, c_char, c_void},
     net::TcpListener,
+    num::NonZeroU32,
     path::Path,
     ptr,
     sync::{Arc, Mutex},
@@ -294,6 +297,7 @@ fn start_proxy(path: &str, port: u16) -> Res<Runtime> {
         _ => Profile { name: String::new(), strategy: DEFAULT_STRATEGY.parse()?, domains: vec![] },
     };
     let server = Arc::new(config.dns_server.parse::<Server>().map_err(turkish::error)?);
+    let dns = server.clone();
     let resolve: proxy::Resolve = Arc::new(move |host| {
         let server = server.clone();
         Box::pin(async move { server.lookup(&host).await })
@@ -305,8 +309,21 @@ fn start_proxy(path: &str, port: u16) -> Res<Runtime> {
         let _guard = rt.enter();
         tokio::net::TcpListener::from_std(listener).map_err(turkish::error)?
     };
-    rt.spawn(proxy::serve(listener, Arc::new(profile), resolve));
+    let inner = rt.block_on(tokio::net::TcpListener::bind(("127.0.0.1", 0))).map_err(turkish::error)?;
+    let addr = inner.local_addr().map_err(turkish::error)?;
+    rt.spawn(proxy::serve(inner, Arc::new(profile), resolve));
+    rt.spawn(udp::serve(listener, addr, dns));
     Ok(rt)
+}
+
+/// Makes connections opened from now on leave through this interface; NULL or 0 removes it.
+///
+/// # Safety
+/// `name` is NULL or a NUL-terminated string.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn qb_set_interface(name: *const c_char, index: u32) {
+    let name = unsafe { text(name) }.ok();
+    net::set_interface(name.map(String::from).zip(NonZeroU32::new(index)));
 }
 
 /// Starts SOCKS5 and HTTP CONNECT on 127.0.0.1:`port` with the saved profile and DNS server,
@@ -341,6 +358,13 @@ pub extern "C" fn qb_proxy_stop() {
         drop(p); // closes the listener and every connection
         notify(callback, ctx, false, "");
     }
+}
+
+/// The interface in use, then what became of the latest connections, one per line.
+#[unsafe(no_mangle)]
+pub extern "C" fn qb_proxy_log() -> *mut c_char {
+    let interface = net::interface().map_or("-".into(), |i| i.0);
+    give(turkish::error([vec![interface], proxy::recent()].concat().join("\n")))
 }
 
 /// Packet desync for the active profile, NULL unless it has a `--dpi-desync` strategy.

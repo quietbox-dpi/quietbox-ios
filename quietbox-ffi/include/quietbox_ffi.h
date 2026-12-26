@@ -25,9 +25,15 @@ char *qb_dns(const char *path, int32_t measure);                          /* JSO
 char *qb_blockcheck(const char *path, qb_event_cb callback, void *ctx);   /* JSON */
 void qb_blockcheck_cancel(void);
 
-/* SOCKS5 and HTTP CONNECT on 127.0.0.1:port. */
+/* Connections opened from now on leave through this interface, so another app's VPN does not capture
+ * them. NULL or 0 removes it. Start a running proxy again afterwards. */
+void qb_set_interface(const char *name, uint32_t index);
+
+/* SOCKS5 (TCP and UDP) and HTTP CONNECT on 127.0.0.1:port. */
 char *qb_proxy_start(const char *path, uint16_t port, qb_status_cb callback, void *ctx); /* error */
 void qb_proxy_stop(void);
+/* The interface in use, then the latest connections, one per line. */
+char *qb_proxy_log(void);
 
 /* Packet desync. qb_engine_new returns NULL unless the active profile uses --dpi-desync.
  * qb_engine_process returns 1 if the input packet must be dropped. */

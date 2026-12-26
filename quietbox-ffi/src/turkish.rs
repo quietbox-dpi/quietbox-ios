@@ -13,6 +13,9 @@ const ERRORS: &[(&str, &str)] = &[
     ("expected https://…, tls://… or an IP address", "https://…, tls://… veya bir IP adresi girin"),
     ("Address already in use", "Port kullanımda"),
     ("Address in use", "Port kullanımda"),
+    ("no answer", "yanıt yok"),
+    ("answered", "yanıt geldi"),
+    ("deadline has elapsed", "zaman aşımı"),
     ("Permission denied", "İzin verilmedi"),
     ("No space left on device", "Diskte yer kalmadı"),
 ];

@@ -1,3 +1,5 @@
+import QuietboxFFI
+import QuietboxShared
 import SwiftUI
 import UIKit
 
@@ -192,10 +194,11 @@ private struct InfoRow<Value: View>: View {
 }
 
 private struct TechnicalDetails: View {
+    var title = "Teknik detaylar"
     let lines: [String]
 
     var body: some View {
-        DisclosureGroup("Teknik detaylar") {
+        DisclosureGroup(title) {
             ForEach(lines, id: \.self) {
                 Text($0)
                     .font(.footnote.monospaced())
@@ -281,7 +284,7 @@ private struct ProxyHelp: View {
                         HelpRow(icon: "wifi", title: "Wi-Fi Proxy",
                                 text: "Ayarlar › Wi-Fi › ağınız › HTTP Proxy › Elle\nSunucu: 127.0.0.1, port: \(String(tunnel.port))")
                         HelpRow(icon: "arrow.triangle.branch", title: "Potatso / Shadowrocket",
-                                text: "SOCKS5 sunucusu olarak ekleyin. Yalnızca açmak istediğiniz alan adlarını proxy'ye yönlendirin, gerisi DIRECT olsun. Genel (global) yönlendirme döngüye girebilir.")
+                                text: "SOCKS5 sunucusu olarak ekleyin ve Global modu seçin. Kill Switch kapalı olmalı, yoksa bağlantı döngüye girer. Roblox gibi oyunlar için sunucuda UDP seçeneği varsa açın.")
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(.top, 12)
@@ -358,6 +361,11 @@ struct HomeView: View {
             }
             if let message = tunnel.message {
                 Text(message).font(.footnote)
+            }
+            if tunnel.running && tunnel.mode == .proxy {
+                TimelineView(.periodic(from: .now, by: 2)) { _ in
+                    TechnicalDetails(title: "Bağlantı günlüğü", lines: [qbTake(qb_proxy_log()) ?? ""])
+                }
             }
         }
     }
