@@ -93,6 +93,11 @@ jobs:
         with:
           path: ipa
           merge-multiple: true
-      - run: gh release create "$GITHUB_REF_NAME" ipa/*.ipa --repo "$GITHUB_REPOSITORY" --verify-tag --generate-notes
+      - run: |
+          args=(--repo "$GITHUB_REPOSITORY" --verify-tag --generate-notes)
+          if [[ "$GITHUB_REF_NAME" == *-* ]]; then
+            args+=(--prerelease)
+          fi
+          gh release create "$GITHUB_REF_NAME" ipa/*.ipa "${args[@]}"
         env:
           GH_TOKEN: ${{ github.token }}
