@@ -1,6 +1,6 @@
 //! SOCKS5 UDP ASSOCIATE (RFC 1928), which core's proxy does not have. Sits in front of it and hands
 //! every other request over.
-use core_engine::{net, proto};
+use core_engine::net;
 use dns_resolver::Server;
 use std::{
     collections::{HashMap, HashSet, VecDeque},
@@ -18,10 +18,6 @@ use tokio::{
 
 const HANDSHAKE_TIMEOUT: Duration = Duration::from_secs(10);
 const MAX_DNS_IN_FLIGHT: usize = 64;
-// shortcut: fixed, as the setup only measures TCP; make them part of the strategy if some provider needs others
-const FAKE_TTL: u32 = 5;
-const FAKE_REPEATS: usize = 6;
-
 const MAX_LOG: usize = 40;
 static LOG: Mutex<VecDeque<String>> = Mutex::new(VecDeque::new());
 
@@ -58,7 +54,7 @@ impl Drop for Flow {
 }
 
 /// Serves until dropped, which also closes open connections. `proxy` is where core's proxy listens.
-pub async fn serve(listener: TcpListener, proxy: SocketAddr, dns: Arc<Server>) {
+pub async fn serve(listener: TcpListener, proxy: SocketAddr, dns: Arc<Server>, fake_ttl: u8) {
     let mut tasks = JoinSet::new();
     loop {
         tokio::select! {
@@ -66,7 +62,7 @@ pub async fn serve(listener: TcpListener, proxy: SocketAddr, dns: Arc<Server>) {
                 Ok((c, _)) => {
                     let dns = dns.clone();
                     // a failed connection only concerns its client
-                    tasks.spawn(async move { let _ = handle(c, proxy, dns).await; });
+                    tasks.spawn(async move { let _ = handle(c, proxy, dns, fake_ttl).await; });
                 }
                 // e.g. out of file descriptors: wait for connections to finish
                 Err(_) => sleep(Duration::from_millis(100)).await,
@@ -76,7 +72,7 @@ pub async fn serve(listener: TcpListener, proxy: SocketAddr, dns: Arc<Server>) {
     }
 }
 
-async fn handle(mut client: TcpStream, proxy: SocketAddr, dns: Arc<Server>) -> io::Result<()> {
+async fn handle(mut client: TcpStream, proxy: SocketAddr, dns: Arc<Server>, fake_ttl: u8) -> io::Result<()> {
     client.set_nodelay(true)?;
     let mut version = [0];
     timeout(HANDSHAKE_TIMEOUT, client.peek(&mut version)).await??;
@@ -97,7 +93,7 @@ async fn handle(mut client: TcpStream, proxy: SocketAddr, dns: Arc<Server>) -> i
             return Ok(());
         }
         if head[..2] == [5, 3] {
-            let result = associate(client, dns).await;
+            let result = associate(client, dns, fake_ttl).await;
             if let Err(e) = &result {
                 log(format!("hata: {e}"));
             }
@@ -121,32 +117,8 @@ async fn open(ip: IpAddr) -> io::Result<UdpSocket> {
     Ok(s)
 }
 
-/// Whether `ip` is on the internet. Anything nearer would receive the fakes.
-fn is_remote(ip: Ipv4Addr) -> bool {
-    let shared = ip.octets()[0] == 100 && ip.octets()[1] & 0xC0 == 64; // carrier NAT
-    !(ip.is_private() || ip.is_loopback() || ip.is_link_local() || ip.is_multicast() || ip.is_broadcast() || ip.is_unspecified() || shared)
-}
-
-/// The same junk as core (and zapret) sends before `data`: a short header packet for QUIC, zeros for the rest.
-fn fake(data: &[u8]) -> Vec<u8> {
-    let quic = proto::is_quic_initial(data);
-    let mut fake = vec![0; if quic { 620 } else { 64 }];
-    fake[0] = if quic { 0x40 } else { 0 };
-    fake
-}
-
-/// Sends `fake` so that it expires on the way: DPI judges the flow by it and the server never sees it.
-async fn send_fakes(s: &UdpSocket, to: SocketAddr, fake: &[u8]) -> io::Result<()> {
-    let normal = s.ttl()?;
-    s.set_ttl(FAKE_TTL)?;
-    for _ in 0..FAKE_REPEATS {
-        let _ = s.send_to(fake, to).await;
-    }
-    s.set_ttl(normal)
-}
-
 /// Relays datagrams for as long as the client keeps `control` open.
-async fn associate(mut control: TcpStream, dns: Arc<Server>) -> io::Result<()> {
+async fn associate(mut control: TcpStream, dns: Arc<Server>, fake_ttl: u8) -> io::Result<()> {
     // not 127.0.0.1: on iOS, Potatso closes the association without sending anything to it
     let relay = Arc::new(UdpSocket::bind((Ipv6Addr::LOCALHOST, 0)).await?);
     let v4 = open(Ipv4Addr::UNSPECIFIED.into()).await?;
@@ -237,13 +209,9 @@ async fn associate(mut control: TcpStream, dns: Arc<Server>) -> io::Result<()> {
         let first = sent.insert(to);
         flow.to.get_or_insert(to);
         flow.sent += 1;
-        // shortcut: IPv4 only, tokio cannot set the IPv6 hop limit; use socket2 once games need it
-        if first
-            && let IpAddr::V4(v4_ip) = ip
-            && is_remote(v4_ip)
-        {
+        if first && net::is_remote(ip) {
             // a failure to restore the TTL would lose everything that follows
-            send_fakes(&v4, to, &fake(data)).await?;
+            net::send_decoys(&v4, to, data, fake_ttl).await?;
         }
         if let Some(out) = if ip.is_ipv4() { Some(&v4) } else { v6.as_ref() } {
             let result = out.send_to(data, to).await;
@@ -317,27 +285,9 @@ mod tests {
         // version 1, connection ids of 8 and 0 bytes, no token, the length of the rest
         let mut initial = [&[0xC0, 0, 0, 0, 1, 8][..], &[7; 8], &[0, 0, 0x44, 0x9E]].concat();
         initial.resize(1200, 0xAB);
-        let quic = fake(&initial);
+        let quic = net::decoy(&initial);
         assert_eq!((quic.len(), quic[0]), (620, 0x40));
-        assert_eq!(fake(b"game"), [0; 64]);
-    }
-
-    #[tokio::test]
-    async fn fakes_come_first_and_leave_the_ttl_alone() {
-        let server = UdpSocket::bind("127.0.0.1:0").await.unwrap();
-        let s = open(Ipv4Addr::UNSPECIFIED.into()).await.unwrap();
-        let (to, ttl) = (server.local_addr().unwrap(), s.ttl().unwrap());
-        send_fakes(&s, to, &fake(b"real")).await.unwrap();
-        assert_eq!(s.ttl().unwrap(), ttl);
-        s.send_to(b"real", to).await.unwrap();
-        let mut buf = [0; 100];
-        for _ in 0..FAKE_REPEATS {
-            assert_eq!(server.recv(&mut buf).await.unwrap(), 64);
-        }
-        assert_eq!(server.recv(&mut buf).await.unwrap(), 4);
-
-        assert!(["128.116.1.1", "100.128.0.1"].iter().all(|ip| is_remote(ip.parse().unwrap())));
-        assert!(!["192.168.1.1", "100.64.0.1", "127.0.0.1", "224.0.0.251"].iter().any(|ip| is_remote(ip.parse().unwrap())));
+        assert_eq!(net::decoy(b"game"), [0; 64]);
     }
 
     #[tokio::test]
@@ -347,7 +297,7 @@ mod tests {
         let dns = Arc::new(resolver.local_addr().unwrap().to_string().parse::<Server>().unwrap());
         let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
         let addr = listener.local_addr().unwrap();
-        tokio::spawn(serve(listener, addr, dns));
+        tokio::spawn(serve(listener, addr, dns, 5));
 
         let mut control = TcpStream::connect(addr).await.unwrap();
         control.write_all(&[5, 1, 0, 5, 3, 0, 1, 0, 0, 0, 0, 0, 0]).await.unwrap();

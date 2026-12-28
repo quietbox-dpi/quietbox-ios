@@ -10,6 +10,7 @@ struct Config: Codable {
     var dns_server: String
     var dns_custom: [String]
     var health_site: String
+    var udp_ttl: Int
     var accent: String
     var active: String
     var categories: [Category]
@@ -32,6 +33,12 @@ struct ScanResult: Decodable {
     var opened: Int
     var unfixable: Int
     var strategy: String?
+    var udpBlocked: [String]
+
+    enum CodingKeys: String, CodingKey {
+        case blocked, opened, unfixable, strategy
+        case udpBlocked = "udp_blocked"
+    }
 }
 
 private struct ScanEvent: Decodable {
@@ -200,6 +207,9 @@ final class Store: ObservableObject {
             }
             if r.unfixable > 0 {
                 text += "\n\(r.unfixable) siteye DNS veya IP engeli yüzünden ulaşılamadı. Stratejiler bunu çözemez."
+            }
+            if !r.udpBlocked.isEmpty {
+                text += "\n\(r.udpBlocked.joined(separator: ", ")) için UDP sunucularına ulaşılamadı. Siteler açılsa bile oyunlar ve sesli sohbet çalışmayabilir."
             }
             result = text
             reload()

@@ -64,7 +64,7 @@ The tunnel routes no packets. It runs the same proxy inside the extension and se
 
 ## Limits
 
-- The setup measures TCP only. SOCKS5 UDP always gets the same desync: six junk datagrams with TTL 5 before the first one to each IPv4 address. IPv6 is relayed unchanged. DNS sent through it is answered by your DNS server. QUIC (UDP 443) is relayed too; where the provider still blocks it, apps have to fall back to TCP themselves.
+- The setup finds a strategy for TCP. For UDP it only looks for the TTL of the junk, by asking Discord and Roblox servers: SOCKS5 UDP always gets six junk datagrams before the first one to each IPv4 address. IPv6 is relayed unchanged. DNS sent through it is answered by your DNS server. QUIC (UDP 443) is relayed too; where the provider still blocks it, apps have to fall back to TCP themselves.
 - `qb_engine_*` (packet desync) is in the library and tested, but the app does not use it: iOS gives an extension no raw socket to send rewritten packets with.
 
 ## Development

@@ -2,7 +2,7 @@
 mod turkish;
 mod udp;
 
-use blockcheck::{Event, ProxyRunner, Status};
+use blockcheck::{Event, ProxyRunner, Report, Status};
 use core_engine::{
     config::Profile,
     engine::{Engine, Verdict},
@@ -197,6 +197,14 @@ fn state(s: Status) -> &'static str {
     }
 }
 
+/// The state of each site without a bypass and with the winning strategy.
+fn by_site(sites: &[String], report: &Report) -> [Vec<(String, Status)>; 2] {
+    let rank = |s: Status| if s.is_dpi() { 2 } else { (s != Status::Ok) as u8 };
+    let opened = report.winner.as_ref().map_or(&[][..], |w| &w.1);
+    let after: Vec<_> = report.baseline.iter().map(|(h, s)| (h.clone(), if opened.contains(h) { Status::Ok } else { *s })).collect();
+    [&report.baseline, &after].map(|hosts| quietbox_common::by_site(sites, hosts, rank))
+}
+
 async fn scan(path: &str, emit: &dyn Fn(Value)) -> Res<Value> {
     let config = load(path)?;
     let sites = config.probe_domains();
@@ -214,19 +222,25 @@ async fn scan(path: &str, emit: &dyn Fn(Value)) -> Res<Value> {
         Event::Baseline(domain, s) | Event::Probe(domain, s) => json!({ "type": "site", "domain": domain, "state": state(s) }),
         Event::Trying { index, total, .. } => json!({ "type": "trying", "index": index, "total": total }),
     });
-    let report = blockcheck::scan(&sites, server, &blockcheck::stream_candidates(), &mut ProxyRunner::default(), on_event)
-        .await
-        .map_err(turkish::error)?;
+    let hosts = quietbox_common::scan_hosts(&sites);
+    let (candidates, mut runner) = (blockcheck::stream_candidates(), ProxyRunner::default());
+    let (report, (udp_ttl, udp_blocked)) = tokio::join!(
+        blockcheck::scan(&hosts, server, &candidates, &mut runner, on_event),
+        blockcheck::find_udp_ttl(config.udp_ttl, quietbox_common::udp_checks(&sites).collect()),
+    );
+    let report = report.map_err(turkish::error)?;
 
     let _lock = CONFIG.lock().unwrap();
     // read again: the user may have changed something while this ran
     let mut config = load(path)?;
     config.dns_server = dns;
-    let opened = report.winner.as_ref().map_or(0, |w| w.1.len());
+    config.udp_ttl = udp_ttl;
+    let [before, after] = by_site(&sites, &report);
+    let opened: Vec<&String> = before.iter().zip(&after).filter(|(b, a)| b.1.is_dpi() && a.1 == Status::Ok).map(|(b, _)| &b.0).collect();
     let mut strategy = Value::Null;
-    if let Some((s, domains)) = &report.winner {
+    if let Some((s, _)) = &report.winner {
         strategy = s.to_string().into();
-        config.health_site = domains.first().cloned().unwrap_or_default();
+        config.health_site = opened.first().map(|s| s.to_string()).unwrap_or_default();
         // no domains: for all sites
         let new = Profile { name: SCAN_PROFILE.into(), strategy: s.clone(), domains: vec![] };
         config.active = new.name.clone();
@@ -236,8 +250,13 @@ async fn scan(path: &str, emit: &dyn Fn(Value)) -> Res<Value> {
         }
     }
     save(&config, path)?;
-    let unfixable = report.baseline.iter().filter(|b| b.1 != Status::Ok && !b.1.is_dpi()).count();
-    Ok(json!({ "blocked": report.blocked(), "opened": opened, "unfixable": unfixable, "strategy": strategy }))
+    // so far the app has only seen the main host of each site, under the last strategy tried
+    for (domain, s) in &after {
+        emit(json!({ "type": "site", "domain": domain, "state": state(*s) }));
+    }
+    let blocked = before.iter().filter(|b| b.1.is_dpi()).count();
+    let unfixable = after.iter().filter(|a| a.1 != Status::Ok && !a.1.is_dpi()).count();
+    Ok(json!({ "blocked": blocked, "opened": opened.len(), "unfixable": unfixable, "strategy": strategy, "udp_blocked": udp_blocked }))
 }
 
 /// Finds the best DNS server and strategy and saves them. Blocks; progress goes to `callback` on
@@ -312,7 +331,7 @@ fn start_proxy(path: &str, port: u16) -> Res<Runtime> {
     let inner = rt.block_on(tokio::net::TcpListener::bind(("127.0.0.1", 0))).map_err(turkish::error)?;
     let addr = inner.local_addr().map_err(turkish::error)?;
     rt.spawn(proxy::serve(inner, Arc::new(profile), resolve));
-    rt.spawn(udp::serve(listener, addr, dns));
+    rt.spawn(udp::serve(listener, addr, dns, config.udp_ttl));
     Ok(rt)
 }
 
@@ -457,6 +476,25 @@ mod tests {
         assert!(put(&path, &c).unwrap().starts_with("iOS'ta"));
         assert_eq!(loaded(&path), after);
         std::fs::remove_file(file).unwrap();
+    }
+
+    #[test]
+    fn a_site_is_open_only_with_all_its_hosts() {
+        let sites = ["discord.com", "roblox.com"].map(String::from);
+        let baseline = [("discord.com", Status::Reset), ("cdn.discordapp.com", Status::Timeout), ("roblox.com", Status::Reset), ("c0.rbxcdn.com", Status::Reset)];
+        let opened = ["discord.com", "cdn.discordapp.com", "roblox.com"].map(String::from).to_vec();
+        let report = Report { baseline: baseline.map(|(h, s)| (h.to_string(), s)).to_vec(), winner: Some((DEFAULT_STRATEGY.parse().unwrap(), opened)) };
+        let [before, after] = by_site(&sites, &report);
+        assert!(before.iter().all(|b| b.1.is_dpi()));
+        assert_eq!(after.iter().map(|a| a.1).collect::<Vec<_>>(), [Status::Ok, Status::Reset]);
+    }
+
+    /// Fails once the addresses in quietbox-common are out of date.
+    #[tokio::test]
+    #[ignore = "needs the internet"]
+    async fn real_udp_servers_answer() {
+        let checks = quietbox_common::udp_checks(&["discord.com", "roblox.com"].map(String::from)).collect();
+        assert_eq!(blockcheck::find_udp_ttl(5, checks).await, (5, vec![]));
     }
 
     #[test]
