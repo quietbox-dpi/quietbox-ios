@@ -360,11 +360,11 @@ pub extern "C" fn qb_proxy_stop() {
     }
 }
 
-/// The interface in use, then what became of the latest connections, one per line.
+/// The interface in use, then what became of the latest UDP flows and TCP connections, one per line.
 #[unsafe(no_mangle)]
 pub extern "C" fn qb_proxy_log() -> *mut c_char {
     let interface = net::interface().map_or("-".into(), |i| i.0);
-    give(turkish::error([vec![interface], proxy::recent()].concat().join("\n")))
+    give(turkish::error([vec![interface], udp::recent(), proxy::recent()].concat().join("\n")))
 }
 
 /// Packet desync for the active profile, NULL unless it has a `--dpi-desync` strategy.

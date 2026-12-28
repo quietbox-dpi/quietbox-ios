@@ -32,7 +32,7 @@ void qb_set_interface(const char *name, uint32_t index);
 /* SOCKS5 (TCP and UDP) and HTTP CONNECT on 127.0.0.1:port. */
 char *qb_proxy_start(const char *path, uint16_t port, qb_status_cb callback, void *ctx); /* error */
 void qb_proxy_stop(void);
-/* The interface in use, then the latest connections, one per line. */
+/* The interface in use, then the latest UDP flows and TCP connections, one per line. */
 char *qb_proxy_log(void);
 
 /* Packet desync. qb_engine_new returns NULL unless the active profile uses --dpi-desync.

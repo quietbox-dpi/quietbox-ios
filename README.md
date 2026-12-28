@@ -42,7 +42,7 @@ On Linux:
 In the app, run **Kurulum** once, then press **Aç**. It listens on `127.0.0.1:6767` (SOCKS5 and HTTP CONNECT). iOS does not send anything there by itself:
 
 - **Wi-Fi**: Settings → Wi-Fi → your network → HTTP Proxy → Manual, `127.0.0.1`, port `6767`. Turn it off again when you stop quietbox. Does not cover mobile data.
-- **Potatso / Shadowrocket**: add a SOCKS5 server `127.0.0.1:6767`. Global mode works: quietbox ties its own connections to Wi-Fi or mobile data, so the VPN does not send them back to it. Keep Kill Switch ("include all networks") off, as it captures them anyway and they loop. For games like Roblox, turn on UDP for the server if the app has that option.
+- **Potatso / Shadowrocket**: add a SOCKS5 server `127.0.0.1:6767`. Global mode works: quietbox ties its own connections to Wi-Fi or mobile data, so the VPN does not send them back to it. Keep Kill Switch ("include all networks") off, as it captures them anyway and they loop. For games like Roblox, turn on UDP for the server if the app has that option. The UDP relay is on `::1`, because Potatso cannot send to one on `127.0.0.1`; this does not need a network with IPv6, but the app has to accept an IPv6 address in the SOCKS5 reply.
 
 iOS suspends background apps, so the app plays silence to keep running. **Ayarlar** can switch that to location updates, which leave the audio alone but use more battery; the location itself is never read. Swiping the app away stops the proxy.
 
@@ -64,7 +64,7 @@ The tunnel routes no packets. It runs the same proxy inside the extension and se
 
 ## Limits
 
-- The setup measures TCP only. SOCKS5 UDP always gets the same desync: six junk datagrams with TTL 5 before the first one to each IPv4 address. IPv6 is relayed unchanged. DNS sent through it is answered by your DNS server, and QUIC (UDP 443) is dropped so that apps use TCP.
+- The setup measures TCP only. SOCKS5 UDP always gets the same desync: six junk datagrams with TTL 5 before the first one to each IPv4 address. IPv6 is relayed unchanged. DNS sent through it is answered by your DNS server. QUIC (UDP 443) is relayed too; where the provider still blocks it, apps have to fall back to TCP themselves.
 - `qb_engine_*` (packet desync) is in the library and tested, but the app does not use it: iOS gives an extension no raw socket to send rewritten packets with.
 
 ## Development
