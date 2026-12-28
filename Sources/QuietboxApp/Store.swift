@@ -89,19 +89,34 @@ func shownCategory(_ name: String) -> String {
     }
 }
 
+/// What the snackbar says. With `undo` it offers to take the change back.
+struct Notice {
+    var text: String
+    var undo: (() -> Void)?
+}
+
+enum SetupPhase: Int { case idle, dns, sites, strategies, done }
+
+struct SetupResult {
+    var text: String
+    var strategy: String?
+}
+
 /// The configuration and the two long jobs, DNS benchmark and setup. Used on the main thread.
 final class Store: ObservableObject {
     @Published var config: Config?
-    @Published var error: String?
+    @Published var notice: Notice?
     @Published var servers: [DNSServer] = []
     @Published var measuring = false
-    @Published var scanning = false
+    @Published var phase = SetupPhase.idle
     @Published var progress = 0.0
-    @Published var step = ""
+    @Published var trying = ""
     @Published var sites: [String: String] = [:]
-    @Published var result: String?
+    @Published var result: SetupResult?
     /// Changes when something the proxy uses did.
     @Published var revision = 0
+
+    var scanning: Bool { phase != .idle && phase != .done }
 
     let path = Shared.configPath
 
@@ -113,11 +128,11 @@ final class Store: ObservableObject {
     func reload() {
         switch decode(qbTake(qb_config_load(path))) as Result<Config, Failure> {
         case .success(let c): config = c
-        case .failure(let f): error = f.message
+        case .failure(let f): notice = Notice(text: f.message)
         }
     }
 
-    /// Saves an edited copy. False, with `error` set, if it was refused.
+    /// Saves an edited copy. False, with `notice` set, if it was refused.
     @discardableResult
     func edit(_ change: (inout Config) -> Void) -> Bool {
         guard var c = config else { return false }
@@ -130,8 +145,23 @@ final class Store: ObservableObject {
         _ = finish(qbTake(qb_toggle(path, UInt32(category), domain)))
     }
 
+    func add(site: String) -> Bool { finish(qbTake(qb_add_site(path, site))) }
+    func remove(site: String) { _ = finish(qbTake(qb_remove_site(path, site))) }
+
+    func delete(profile name: String) {
+        guard let c = config, let i = c.profiles.firstIndex(where: { $0.name == name }) else { return }
+        let old = c.profiles[i]
+        guard edit({ $0.profiles.remove(at: i) }) else { return }
+        notice = Notice(text: "\"\(shownProfile(name))\" profili silindi.") { [weak self] in
+            self?.edit { now in
+                now.profiles.insert(old, at: min(i, now.profiles.count))
+                now.active = c.active
+            }
+        }
+    }
+
     private func finish(_ message: String?) -> Bool {
-        error = message
+        notice = message.map { Notice(text: $0) }
         if message != nil { return false }
         let before = proxyInputs
         reload()
@@ -156,7 +186,7 @@ final class Store: ObservableObject {
                 self.measuring = false
                 switch r {
                 case .success(let s): self.servers = s
-                case .failure(let f): self.error = f.message
+                case .failure(let f): self.notice = Notice(text: f.message)
                 }
             }
         }
@@ -164,12 +194,12 @@ final class Store: ObservableObject {
 
     func scan() {
         if scanning { return }
-        scanning = true
+        phase = .dns
         progress = 0
-        step = "DNS sunucuları karşılaştırılıyor…"
+        trying = ""
         sites = [:]
         result = nil
-        error = nil
+        notice = nil
         let path = self.path
         // the app keeps the store for as long as it runs
         let ctx = Unmanaged.passUnretained(self).toOpaque()
@@ -179,23 +209,30 @@ final class Store: ObservableObject {
         }
     }
 
+    /// Forgets the last result, so that the setup starts from its first step.
+    func resetSetup() {
+        if phase == .done { phase = .idle }
+    }
+
     func cancelScan() { qb_blockcheck_cancel() }
 
     fileprivate func scanEvent(_ data: Data) {
         guard let e = try? JSONDecoder().decode(ScanEvent.self, from: data) else { return }
         if let domain = e.domain {
             sites[domain] = e.state
-            if progress == 0 { step = "Siteler kontrol ediliyor…" }
+            if phase == .dns { phase = .sites }
         } else if e.type == "trying", let i = e.index, let n = e.total, n > 0 {
             progress = Double(i) / Double(n)
-            step = "Strateji deneniyor: \(i + 1) / \(n)"
+            phase = .strategies
+            trying = "Strateji deneniyor: \(i + 1) / \(n)"
         }
     }
 
     private func scanDone(_ r: Result<ScanResult, Failure>) {
-        scanning = false
         switch r {
-        case .failure(let f): error = f.message
+        case .failure(let f):
+            phase = .idle
+            notice = Notice(text: f.message)
         case .success(let r):
             var text: String
             if r.strategy != nil {
@@ -211,7 +248,8 @@ final class Store: ObservableObject {
             if !r.udpBlocked.isEmpty {
                 text += "\n\(r.udpBlocked.joined(separator: ", ")) için UDP sunucularına ulaşılamadı. Siteler açılsa bile oyunlar ve sesli sohbet çalışmayabilir."
             }
-            result = text
+            phase = .done
+            result = SetupResult(text: text, strategy: r.strategy)
             reload()
             loadServers()
             revision += 1

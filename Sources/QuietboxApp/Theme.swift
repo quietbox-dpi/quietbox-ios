@@ -15,11 +15,13 @@ struct Palette {
     let surfaceContainerHighest: Color
     let onSurface: Color
     let onSurfaceVariant: Color
+    let outline: Color
     let outlineVariant: Color
     // Material keeps these the same for every accent
     static let error = Color(hex: 0xF2B8B5)
     static let errorContainer = Color(hex: 0x8C1D18)
     static let onErrorContainer = Color(hex: 0xF9DEDC)
+    static let warn = Color(hex: 0xE8C37B)
 
     init(accent: String?) {
         let seed = accent.flatMap(Accent.parse) ?? Accent.fallback
@@ -37,6 +39,7 @@ struct Palette {
         surfaceContainerHighest = shift(0x303635)
         onSurface = shift(0xDDE4E1)
         onSurfaceVariant = shift(0xBEC9C6)
+        outline = shift(0x899390)
         outlineVariant = shift(0x3F4947)
     }
 }
@@ -54,27 +57,33 @@ extension EnvironmentValues {
 
 enum Metrics {
     static let margin: CGFloat = 16
-    static let cardRadius: CGFloat = 20
-    static let fieldRadius: CGFloat = 12
+    /// Material's large and extra small corners: outside a list, and between its items.
+    static let outerRadius: CGFloat = 20
+    static let innerRadius: CGFloat = 4
+    /// A readable column on iPad.
+    static let column: CGFloat = 640
 }
 
-struct CapsuleButtonStyle: ButtonStyle {
-    @Environment(\.isEnabled) private var enabled
-    @Environment(\.palette) private var palette
-    var background = Color.clear
-    let foreground: Color
-    var fullWidth = false
+/// Material's spring tokens; response is 2π/√stiffness. "Spatial" ones may overshoot, "effects" (colour) do not.
+enum Motion {
+    static let spatial = Animation.spring(response: 0.32, dampingFraction: 0.8)
+    static let fastSpatial = Animation.spring(response: 0.22, dampingFraction: 0.6)
+    static let effects = Animation.spring(response: 0.16, dampingFraction: 1)
+}
 
-    func makeBody(configuration: Configuration) -> some View {
-        configuration.label
-            .font(fullWidth ? .headline : .subheadline.weight(.medium))
-            .padding(.horizontal, 16)
-            .frame(maxWidth: fullWidth ? .infinity : nil, minHeight: fullWidth ? 52 : 44)
-            .foregroundColor(enabled ? foreground : palette.onSurface.opacity(0.38))
-            .background(enabled || background == .clear ? background : palette.onSurface.opacity(0.12))
-            .clipShape(Capsule())
-            .contentShape(Capsule())
-            .opacity(configuration.isPressed ? 0.7 : 1)
+/// The Material type scale. Sizes follow the text size set in iOS.
+extension Font {
+    static let headlineMedium = roboto(28, .title)
+    static let titleLarge = roboto(22, .title2)
+    static let titleMedium = roboto(16, .headline, medium: true)
+    static let bodyLarge = roboto(16, .body)
+    static let bodyMedium = roboto(14, .subheadline)
+    static let bodySmall = roboto(12, .caption)
+    static let labelLarge = roboto(14, .subheadline, medium: true)
+    static let labelMedium = roboto(12, .caption, medium: true)
+
+    private static func roboto(_ size: CGFloat, _ style: TextStyle, medium: Bool = false) -> Font {
+        .custom(medium ? "Roboto-Medium" : "Roboto-Regular", size: size, relativeTo: style)
     }
 }
 

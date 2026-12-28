@@ -4,6 +4,7 @@
 - `Sources/QuietboxApp`, `QuietboxTunnel`, `QuietboxShared`: SwiftUI app, packet tunnel extension, what both use.
 - No `.xcodeproj` in git. On Linux `xtool.yml` is the free build and `xtool.paid.yml` the paid one. On a Mac XcodeGen makes the project from `project.yml` (schemes `Quietbox` and `QuietboxPaid`). Keep both in step.
 - Check with `make test`, `make ipa` and `make ipa PAID=1`, on either system. CI builds the `.ipa` files with xtool on Linux; the Xcode workflow only validates `project.yml`, unless it is started by hand, which builds on a Mac. The iOS SDK it downloads comes from a private repo: never cache or upload it.
+- The look is Material 3: use the components in `Material.swift` and the fonts and motion in `Theme.swift`, not SF Symbols or system controls.
 - UI text is Turkish only; technical terms and strategy and app names stay as they are. The stored profile name is `Automatic`, shown as `Otomatik`.
 - Keep the tunnel extension small: iOS kills it over its memory limit.
 - Conventional Commits.

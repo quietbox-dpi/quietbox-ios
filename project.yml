@@ -22,7 +22,11 @@ targetTemplates:
   App:
     type: application
     platform: iOS
-    sources: Sources/QuietboxApp
+    sources:
+      - Sources/QuietboxApp
+      - path: Support/Fonts
+        excludes: ["*.txt"]
+        buildPhase: resources
     dependencies:
       - target: QuietboxShared
       - sdk: Security.framework

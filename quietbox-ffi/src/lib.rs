@@ -11,7 +11,7 @@ use core_engine::{
     strategy::Kind,
 };
 use dns_resolver::{BenchResult, Protocol, Server};
-use quietbox_common::Config;
+use quietbox_common::{Config, clean_domain};
 use serde_json::{Value, json};
 use std::{
     ffi::{CStr, CString, c_char, c_void},
@@ -134,6 +134,39 @@ pub unsafe extern "C" fn qb_toggle(path: *const c_char, category: u32, domain: *
         } else {
             config.toggle_probe(unsafe { text(domain)? });
         }
+        save(&config, path)
+    })())
+}
+
+/// Adds a site of the user's own.
+///
+/// # Safety
+/// Both arguments are NUL-terminated strings.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn qb_add_site(path: *const c_char, site: *const c_char) -> *mut c_char {
+    status((|| {
+        let (path, site) = unsafe { (text(path)?, text(site)?) };
+        let domain = clean_domain(site).ok_or(format!("'{site}' geçerli bir alan adı değil."))?;
+        let _lock = CONFIG.lock().unwrap();
+        let mut config = load(path)?;
+        if !config.add_probe(domain.clone()) {
+            return Err(format!("{domain} zaten listede."));
+        }
+        save(&config, path)
+    })())
+}
+
+/// Removes a site added with `qb_add_site`; the built-in ones stay.
+///
+/// # Safety
+/// Both arguments are NUL-terminated strings.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn qb_remove_site(path: *const c_char, domain: *const c_char) -> *mut c_char {
+    status((|| {
+        let (path, domain) = unsafe { (text(path)?, text(domain)?) };
+        let _lock = CONFIG.lock().unwrap();
+        let mut config = load(path)?;
+        config.remove_probe(domain);
         save(&config, path)
     })())
 }
@@ -475,6 +508,20 @@ mod tests {
         c["profiles"][0]["strategy"] = "--dpi-desync=multisplit".into();
         assert!(put(&path, &c).unwrap().starts_with("iOS'ta"));
         assert_eq!(loaded(&path), after);
+        std::fs::remove_file(file).unwrap();
+    }
+
+    #[test]
+    fn sites_are_added_and_removed() {
+        let (file, path) = temp("sites");
+        let add = |s: &CStr| take(unsafe { qb_add_site(path.as_ptr(), s.as_ptr()) });
+        let custom = || loaded(&path)["categories"].as_array().unwrap().iter().find(|c| c["name"] == quietbox_common::CUSTOM).unwrap()["probes"].clone();
+        assert_eq!(add(c"https://Example.com/x"), None);
+        assert_eq!(custom(), json!([{ "domain": "example.com", "enabled": true }]));
+        assert_eq!(add(c"example.com").unwrap(), "example.com zaten listede.");
+        assert_eq!(add(c"nope").unwrap(), "'nope' geçerli bir alan adı değil.");
+        assert_eq!(take(unsafe { qb_remove_site(path.as_ptr(), c"example.com".as_ptr()) }), None);
+        assert_eq!(custom(), json!([]));
         std::fs::remove_file(file).unwrap();
     }
 

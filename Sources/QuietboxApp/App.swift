@@ -1,101 +1,114 @@
 import SwiftUI
 
+/// The screens that cover the tabs.
+enum Page { case setup, connect }
+
 @main
 struct QuietboxApp: App {
     @StateObject private var store = Store()
     @StateObject private var tunnel = TunnelManager()
-    @State private var tab = 0
-    @AppStorage("hasCompletedOnboarding") private var onboarded = false
 
     var body: some Scene {
         WindowGroup {
             let palette = Palette(accent: store.config?.accent)
+            RootView()
+                .environmentObject(store)
+                .environmentObject(tunnel)
+                .environment(\.palette, palette)
+                .font(.bodyLarge)
+                .foregroundColor(palette.onSurface)
+                .tint(palette.primary)
+                .preferredColorScheme(.dark)
+                // a running proxy or tunnel read the file when it started
+                .onChange(of: store.revision) { _ in Task { await tunnel.restart() } }
+        }
+    }
+}
+
+private struct RootView: View {
+    @Environment(\.palette) private var palette
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @EnvironmentObject var store: Store
+    @EnvironmentObject var tunnel: TunnelManager
+    @State private var tab = 0
+    @State private var opened: Page?
+    @AppStorage("hasCompletedOnboarding") private var onboarded = false
+
+    private var page: Page? { onboarded ? opened : .setup }
+
+    var body: some View {
+        ZStack {
+            tabs.shown(page == nil)
             Group {
-                if !onboarded {
-                    SetupView {
-                        store.error = nil
-                        onboarded = true
-                    }
-                } else {
-                    main
+                switch page {
+                case .setup: SetupView(welcome: !onboarded, leave: { opened = nil; onboarded = true }, start: start)
+                case .connect: ConnectView(back: { opened = nil })
+                case nil: EmptyView()
                 }
             }
-            .environmentObject(store)
-            .environmentObject(tunnel)
-            .environment(\.palette, palette)
-            .tint(palette.primary)
-            .preferredColorScheme(.dark)
-            // a running proxy or tunnel read the file when it started
-            .onChange(of: store.revision) { _ in Task { await tunnel.restart() } }
+            // Material's shared axis: the page comes from the side it is opened from
+            .transition(.opacity.combined(with: .offset(x: 48)))
+        }
+        .animation(Motion.spatial, value: page)
+        .overlay(alignment: .bottom) {
+            ZStack {
+                if let notice = store.notice {
+                    Snackbar(notice: notice) { store.notice = nil }
+                        .padding(.bottom, page == nil ? 64 : 0)
+                        .transition(.opacity.combined(with: .scale(scale: 0.9, anchor: .bottom)))
+                }
+            }
+            .animation(Motion.spatial, value: store.notice?.text)
+        }
+        .background(RippleTouches())
+        .background(palette.surface.ignoresSafeArea())
+        .transaction {
+            if reduceMotion {
+                $0.animation = nil
+                $0.disablesAnimations = true
+            }
         }
     }
 
-    private var main: some View {
+    private var tabs: some View {
         VStack(spacing: 0) {
-            // all five stay mounted, so drafts and scroll positions survive a switch
+            // all four stay mounted, so drafts and scroll positions survive a switch
             ZStack {
-                HomeView(openSetup: { tab = 4 }).shown(tab == 0)
+                HomeView(openTab: { tab = $0 }, open: open).shown(tab == 0)
                 DNSView().shown(tab == 1)
                 StrategiesView().shown(tab == 2)
-                SettingsView().shown(tab == 3)
-                SetupView().shown(tab == 4)
+                SettingsView(open: open).shown(tab == 3)
             }
-            NavigationBar(tab: $tab)
+            NavigationBar(items: [("Ana Sayfa", .home), ("DNS", .dns), ("Stratejiler", .tune), ("Ayarlar", .settings)], selection: $tab)
+        }
+    }
+
+    private func open(_ page: Page) {
+        store.notice = nil
+        if page == .setup { store.resetSetup() }
+        opened = page
+    }
+
+    /// After the setup. The local proxy does nothing until an app uses it, so the first time says how.
+    private func start() {
+        let first = !onboarded
+        opened = nil
+        onboarded = true
+        tab = 0
+        Task {
+            if !tunnel.running { await tunnel.start() }
+            if first && tunnel.running && tunnel.mode == .proxy { opened = .connect }
         }
     }
 }
 
 private extension View {
+    /// Material's fade through: the old one is gone before the new one comes.
     func shown(_ visible: Bool) -> some View {
-        opacity(visible ? 1 : 0).disabled(!visible).accessibilityHidden(!visible)
-    }
-}
-
-/// Material 3 navigation bar: the indicator is behind the icon only.
-private struct NavigationBar: View {
-    @Environment(\.palette) private var palette
-    @Binding var tab: Int
-
-    private static let items = [
-        ("Ana Sayfa", "house"),
-        ("DNS", "server.rack"),
-        ("Stratejiler", "list.bullet"),
-        ("Ayarlar", "gearshape"),
-        ("Kurulum", "wand.and.stars"),
-    ]
-
-    var body: some View {
-        HStack(spacing: 0) {
-            ForEach(Self.items.indices, id: \.self) { i in
-                let selected = tab == i
-                Button {
-                    // a hidden field would keep the keyboard up
-                    UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
-                    tab = i
-                } label: {
-                    VStack(spacing: 4) {
-                        Image(systemName: Self.items[i].1)
-                            .foregroundColor(selected ? palette.onSecondaryContainer : palette.onSurfaceVariant)
-                            .frame(width: 64, height: 32)
-                            .background(selected ? palette.secondaryContainer : .clear)
-                            .clipShape(Capsule())
-                            .accessibilityHidden(true)
-                        Text(Self.items[i].0)
-                            .font(.caption.weight(.medium))
-                            .lineLimit(1)
-                            .minimumScaleFactor(0.8)
-                            .foregroundColor(selected ? palette.onSurface : palette.onSurfaceVariant)
-                    }
-                    .frame(maxWidth: .infinity)
-                    .padding(.vertical, 12)
-                    .contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
-                .accessibilityAddTraits(selected ? .isSelected : [])
-            }
-        }
-        // five labels do not fit at larger sizes; the system tab bar does not scale them either
-        .dynamicTypeSize(...DynamicTypeSize.xxLarge)
-        .background(palette.surfaceContainer.ignoresSafeArea())
+        scaleEffect(visible ? 1 : 0.96)
+            .opacity(visible ? 1 : 0)
+            .animation(visible ? .easeOut(duration: 0.21).delay(0.09) : .easeIn(duration: 0.09), value: visible)
+            .disabled(!visible)
+            .accessibilityHidden(!visible)
     }
 }

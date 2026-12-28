@@ -6,6 +6,13 @@
 	<string>quietbox</string>
 	<key>CFBundleDevelopmentRegion</key>
 	<string>tr</string>
+	<key>UIAppFonts</key>
+	<array>
+		<string>Roboto-Regular.ttf</string>
+		<string>Roboto-Medium.ttf</string>
+		<string>QuietboxSymbols-Regular.ttf</string>
+		<string>QuietboxSymbols-Filled.ttf</string>
+	</array>
 	<!-- either one keeps the local proxy running while another app is in front; the user picks -->
 	<key>UIBackgroundModes</key>
 	<array>

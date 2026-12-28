@@ -2,6 +2,11 @@ version: 1
 bundleID: io.github.quietbox-dpi.quietbox
 product: QuietboxApp
 infoPath: Support/App-Info.plist
+resources:
+  - Support/Fonts/Roboto-Regular.ttf
+  - Support/Fonts/Roboto-Medium.ttf
+  - Support/Fonts/QuietboxSymbols-Regular.ttf
+  - Support/Fonts/QuietboxSymbols-Filled.ttf
 entitlementsPath: Support/Paid.entitlements
 extensions:
   - product: QuietboxTunnel

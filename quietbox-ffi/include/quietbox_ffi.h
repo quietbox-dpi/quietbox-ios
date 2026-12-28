@@ -18,6 +18,9 @@ char *qb_config_load(const char *path);                                   /* JSO
 char *qb_config_save(const char *path, const char *config_json);          /* error */
 /* Toggles a site, or the category at `category` if `domain` is NULL. */
 char *qb_toggle(const char *path, uint32_t category, const char *domain); /* error */
+/* The user's own sites; the built-in ones cannot be removed. */
+char *qb_add_site(const char *path, const char *site);                    /* error */
+char *qb_remove_site(const char *path, const char *domain);               /* error */
 
 /* Blocks while measuring. */
 char *qb_dns(const char *path, int32_t measure);                          /* JSON */
