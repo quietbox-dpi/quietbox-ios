@@ -35,7 +35,7 @@ public enum Shared {
     public static let configPath: String = {
         // signing tools may rename the group, so the profile comes first
         let group = (profileEntitlements?["com.apple.security.application-groups"] as? [String])?.first
-            ?? "group.io.github.quietbox-dpi.quietbox"
+            ?? "group.org.quietbox.ios"
         let files = FileManager.default
         let dir = files.containerURL(forSecurityApplicationGroupIdentifier: group)
             ?? files.urls(for: .documentDirectory, in: .userDomainMask)[0]

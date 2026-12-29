@@ -1,7 +1,8 @@
 version: 1
-bundleID: io.github.quietbox-dpi.quietbox
+bundleID: org.quietbox.ios
 product: QuietboxApp
 infoPath: Support/App-Info.plist
+iconPath: Support/Assets.xcassets/AppIcon.appiconset/AppIcon.png
 resources:
   - Support/Fonts/Roboto-Regular.ttf
   - Support/Fonts/Roboto-Medium.ttf

@@ -55,7 +55,7 @@ On Linux this uses `xtool.paid.yml`, which adds the `QuietboxTunnel` extension a
 
 **xtool (1.26.0) cannot sign this for you.** It does not request the Network Extension capability, so `make run PAID=1` is refused. Sign the `.ipa` yourself:
 
-1. On developer.apple.com, make two App IDs (`io.github.quietbox-dpi.quietbox` and the same with `.QuietboxTunnel`), both with Network Extensions and one shared App Group.
+1. On developer.apple.com, make two App IDs (`org.quietbox.ios` and the same with `.QuietboxTunnel`), both with Network Extensions and one shared App Group.
 2. Make a development profile for each.
 3. Re-sign the app and the extension with those profiles (for example with [zsign](https://github.com/zhlynn/zsign) or `codesign` on a Mac).
 
