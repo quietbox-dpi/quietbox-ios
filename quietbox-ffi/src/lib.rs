@@ -416,10 +416,10 @@ mod tests {
         c["profiles"] = json!([{ "name": "a", "strategy": "--tlsrec=midsld", "domains": [] }]);
         assert_eq!(put(&path, &c), None);
         assert_eq!(take(unsafe { qb_toggle(path.as_ptr(), 0, ptr::null()) }), None);
-        assert_eq!(take(unsafe { qb_toggle(path.as_ptr(), 0, c"saily.com".as_ptr()) }), None);
+        assert_eq!(take(unsafe { qb_toggle(path.as_ptr(), 0, c"discord.com".as_ptr()) }), None);
         let after = loaded(&path);
         assert_eq!(after["categories"][0]["enabled"], false);
-        assert_eq!(after["categories"][2]["probes"][2]["enabled"], false);
+        assert_eq!(after["categories"][0]["probes"][0]["enabled"], false);
         assert_eq!(after["profiles"], c["profiles"]);
 
         c["profiles"][0]["strategy"] = "--nope".into();
