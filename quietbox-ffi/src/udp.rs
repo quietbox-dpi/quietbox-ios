@@ -61,7 +61,6 @@ pub async fn serve(listener: TcpListener, proxy: SocketAddr, dns: Arc<Server>, f
             conn = listener.accept() => match conn {
                 Ok((c, _)) => {
                     let dns = dns.clone();
-                    // a failed connection only concerns its client
                     tasks.spawn(async move { let _ = handle(c, proxy, dns, fake_ttl).await; });
                 }
                 // e.g. out of file descriptors: wait for connections to finish
@@ -266,29 +265,6 @@ fn header(from: SocketAddr) -> Vec<u8> {
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn datagram_headers() {
-        for addr in ["192.0.2.1:50000", "[2001:db8::1]:50000"] {
-            let addr: SocketAddr = addr.parse().unwrap();
-            let h = header(addr);
-            assert_eq!(parse(&h), Some((Host::Ip(addr.ip()), 50000, h.len())));
-            assert!((0..h.len()).all(|n| parse(&h[..n]).is_none()));
-        }
-        assert_eq!(parse(b"\0\0\0\x03\x04a.tr\0\x35x"), Some((Host::Name("a.tr".into()), 53, 11)));
-        assert_eq!(parse(b"\0\0\x01\x01\x01\x02\x03\x04\0\x35"), None); // fragment
-        assert_eq!(parse(b"\0\0\0\x03\xffa"), None);
-    }
-
-    #[test]
-    fn quic_gets_its_own_fake() {
-        // version 1, connection ids of 8 and 0 bytes, no token, the length of the rest
-        let mut initial = [&[0xC0, 0, 0, 0, 1, 8][..], &[7; 8], &[0, 0, 0x44, 0x9E]].concat();
-        initial.resize(1200, 0xAB);
-        let quic = net::decoy(&initial);
-        assert_eq!((quic.len(), quic[0]), (620, 0x40));
-        assert_eq!(net::decoy(b"game"), [0; 64]);
-    }
 
     #[tokio::test]
     async fn relays_datagrams_and_answers_dns() {

@@ -22,6 +22,9 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v7
+      # always the newest engine and site list, so neither needs a commit here
+      - run: cargo update core-engine quietbox-common
+        working-directory: quietbox-ffi
       - uses: Swatinem/rust-cache@v2
         with:
           workspaces: quietbox-ffi
@@ -35,6 +38,9 @@ jobs:
       APPIMAGE_EXTRACT_AND_RUN: 1 # no FUSE here
     steps:
       - uses: actions/checkout@v7
+      # always the newest engine and site list, so neither needs a commit here
+      - run: cargo update core-engine quietbox-common
+        working-directory: quietbox-ffi
       - uses: Swatinem/rust-cache@v2
         with:
           workspaces: quietbox-ffi

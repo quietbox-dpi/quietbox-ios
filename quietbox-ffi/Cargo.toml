@@ -10,7 +10,6 @@ crate-type = ["staticlib", "rlib"]
 core-engine = { git = "https://github.com/quietbox-dpi/quietbox-core" }
 dns-resolver = { git = "https://github.com/quietbox-dpi/quietbox-core" }
 blockcheck = { git = "https://github.com/quietbox-dpi/quietbox-core" }
-quietbox-common = { git = "https://github.com/quietbox-dpi/quietbox-common" }
 serde_json = "1"
 tokio = { version = "1.55", features = ["rt-multi-thread", "net", "macros", "sync", "io-util"] }
 

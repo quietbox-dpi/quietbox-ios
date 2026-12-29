@@ -1,6 +1,6 @@
 # quietbox-ios
 
-- `quietbox-ffi/`: C ABI over quietbox-core and quietbox-common; the header there is the source of truth. Do not patch those two repos from here.
+- `quietbox-ffi/`: C ABI over quietbox-core; the header there is the source of truth. CI and releases use the newest core; locally run `cargo update core-engine quietbox-common` there.
 - `Sources/QuietboxApp`, `QuietboxTunnel`, `QuietboxShared`: SwiftUI app, packet tunnel extension, what both use.
 - No `.xcodeproj` in git. On Linux `xtool.yml` is the free build and `xtool.paid.yml` the paid one. On a Mac XcodeGen makes the project from `project.yml` (schemes `Quietbox` and `QuietboxPaid`). Keep both in step.
 - Check with `make test`, `make ipa` and `make ipa PAID=1`, on either system. CI builds the `.ipa` files with xtool on Linux; the Xcode workflow only validates `project.yml`, unless it is started by hand, which builds on a Mac. The iOS SDK it downloads comes from a private repo: never cache or upload it.

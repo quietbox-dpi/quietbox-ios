@@ -41,6 +41,9 @@ jobs:
     runs-on: macos-26
     steps:
       - uses: actions/checkout@v7
+      # always the newest engine and site list, so neither needs a commit here
+      - run: cargo update core-engine quietbox-common
+        working-directory: quietbox-ffi
       - uses: Swatinem/rust-cache@v2
         with:
           workspaces: quietbox-ffi

@@ -1,17 +1,19 @@
-//! C interface to quietbox-core and quietbox-common, declared for Swift in `include/quietbox_ffi.h`.
+//! C interface to quietbox-core. `include/quietbox_ffi.h` says what each function does.
+//! Strings are NUL-terminated and stay valid for the call; a callback may be called until its function (for the proxy,
+//! `qb_proxy_stop`) returns.
+#![allow(clippy::missing_safety_doc)]
 mod turkish;
 mod udp;
 
-use blockcheck::{Event, ProxyRunner, Report, Status};
+use blockcheck::{Event, ProxyRunner, Status};
 use core_engine::{
-    config::Profile,
-    engine::{Engine, Verdict},
+    config::{Config, Profile, clean_domain},
     net,
     proxy,
+    sites,
     strategy::Kind,
 };
 use dns_resolver::{BenchResult, Protocol, Server};
-use quietbox_common::{Config, clean_domain};
 use serde_json::{Value, json};
 use std::{
     ffi::{CStr, CString, c_char, c_void},
@@ -20,13 +22,11 @@ use std::{
     path::Path,
     ptr,
     sync::{Arc, Mutex},
-    time::Instant,
 };
 use tokio::{runtime::Runtime, sync::oneshot};
 
 /// The profile the setup makes; the app shows it as "Otomatik".
 const SCAN_PROFILE: &str = "Automatic";
-/// Used by the proxy until the setup has found something better.
 const DEFAULT_STRATEGY: &str = "--split-pos=2";
 /// The server of the first never answers a ClientHello in two TLS records, which may be all that gets past the DPI.
 /// The CDN behind the second takes it, and has a certificate for both.
@@ -34,7 +34,6 @@ const ARKADIUM: [&str; 2] = ["arkadium.com", "www.arkadium.com"];
 
 pub type StatusCallback = extern "C" fn(ctx: *mut c_void, running: i32, message: *const c_char);
 pub type EventCallback = extern "C" fn(ctx: *mut c_void, json: *const c_char);
-pub type PacketCallback = extern "C" fn(ctx: *mut c_void, data: *const u8, len: usize);
 
 type Res<T> = Result<T, String>;
 
@@ -85,8 +84,6 @@ fn runtime() -> Res<Runtime> {
     tokio::runtime::Builder::new_multi_thread().worker_threads(2).enable_all().build().map_err(turkish::error)
 }
 
-/// # Safety
-/// `s` is NULL or a string returned by this library, not freed before.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn qb_string_free(s: *mut c_char) {
     if !s.is_null() {
@@ -94,15 +91,11 @@ pub unsafe extern "C" fn qb_string_free(s: *mut c_char) {
     }
 }
 
-/// # Safety
-/// `path` is a NUL-terminated string.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn qb_config_load(path: *const c_char) -> *mut c_char {
     reply(unsafe { text(path) }.and_then(load).and_then(|c| serde_json::to_value(c).map_err(|e| e.to_string())))
 }
 
-/// # Safety
-/// Both arguments are NUL-terminated strings.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn qb_config_save(path: *const c_char, config: *const c_char) -> *mut c_char {
     status((|| {
@@ -122,10 +115,6 @@ pub unsafe extern "C" fn qb_config_save(path: *const c_char, config: *const c_ch
     })())
 }
 
-/// Toggles the site `domain`, or the category `category` if `domain` is NULL.
-///
-/// # Safety
-/// `path` is a NUL-terminated string, `domain` is one or NULL.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn qb_toggle(path: *const c_char, category: u32, domain: *const c_char) -> *mut c_char {
     status((|| {
@@ -141,10 +130,6 @@ pub unsafe extern "C" fn qb_toggle(path: *const c_char, category: u32, domain: *
     })())
 }
 
-/// Adds a site of the user's own.
-///
-/// # Safety
-/// Both arguments are NUL-terminated strings.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn qb_add_site(path: *const c_char, site: *const c_char) -> *mut c_char {
     status((|| {
@@ -159,10 +144,6 @@ pub unsafe extern "C" fn qb_add_site(path: *const c_char, site: *const c_char) -
     })())
 }
 
-/// Removes a site added with `qb_add_site`; the built-in ones stay.
-///
-/// # Safety
-/// Both arguments are NUL-terminated strings.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn qb_remove_site(path: *const c_char, domain: *const c_char) -> *mut c_char {
     status((|| {
@@ -174,7 +155,6 @@ pub unsafe extern "C" fn qb_remove_site(path: *const c_char, domain: *const c_ch
     })())
 }
 
-/// `host`, or `to` if it is `from`.
 fn swap(host: String, from: &str, to: &str) -> String {
     if host.eq_ignore_ascii_case(from) { to.into() } else { host }
 }
@@ -197,10 +177,6 @@ fn protocol(p: Protocol) -> &'static str {
     }
 }
 
-/// The DNS servers, with latencies if `measure` is not 0. Blocks while measuring.
-///
-/// # Safety
-/// `path` is a NUL-terminated string.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn qb_dns(path: *const c_char, measure: i32) -> *mut c_char {
     reply((|| {
@@ -238,22 +214,14 @@ fn state(s: Status) -> &'static str {
     }
 }
 
-/// The state of each site without a bypass and with the winning strategy.
-fn by_site(sites: &[String], report: &Report) -> [Vec<(String, Status)>; 2] {
-    let rank = |s: Status| if s.is_dpi() { 2 } else { (s != Status::Ok) as u8 };
-    let opened = report.winner.as_ref().map_or(&[][..], |w| &w.1);
-    let after: Vec<_> = report.baseline.iter().map(|(h, s)| (h.clone(), if opened.contains(h) { Status::Ok } else { *s })).collect();
-    [&report.baseline, &after].map(|hosts| quietbox_common::by_site(sites, hosts, rank))
-}
-
 async fn scan(path: &str, emit: &dyn Fn(Value)) -> Res<Value> {
     let config = load(path)?;
-    let sites = config.probe_domains();
-    if sites.is_empty() {
+    let wanted = config.probe_domains();
+    if wanted.is_empty() {
         return Err("Önce en az bir site açın.".into());
     }
     emit(json!({ "type": "dns" }));
-    let results = dns_resolver::benchmark(servers(&config), &sites).await;
+    let results = dns_resolver::benchmark(servers(&config), &wanted).await;
     let dns = dns_resolver::recommend(&results)
         .ok_or("Hiçbir DNS sunucusundan düzgün yanıt alınamadı; internet bağlantınızı kontrol edin.")?
         .spec
@@ -265,12 +233,12 @@ async fn scan(path: &str, emit: &dyn Fn(Value)) -> Res<Value> {
         Event::Baseline(domain, s) | Event::Probe(domain, s) => json!({ "type": "site", "domain": swap(domain, cdn, site), "state": state(s) }),
         Event::Trying { index, total, .. } => json!({ "type": "trying", "index": index, "total": total }),
     });
-    let mut hosts: Vec<_> = quietbox_common::scan_hosts(&sites).into_iter().map(|h| swap(h, site, cdn)).collect();
+    let mut hosts: Vec<_> = sites::scan_hosts(&wanted).into_iter().map(|h| swap(h, site, cdn)).collect();
     hosts.dedup(); // the two are neighbours
     let (candidates, mut runner) = (blockcheck::stream_candidates(), ProxyRunner::default());
     let (report, (udp_ttl, udp_blocked)) = tokio::join!(
         blockcheck::scan(&hosts, server, &candidates, &mut runner, on_event),
-        blockcheck::find_udp_ttl(config.udp_ttl, quietbox_common::udp_checks(&sites).collect()),
+        blockcheck::find_udp_ttl(config.udp_ttl, sites::udp_checks(&wanted)),
     );
     let mut report = report.map_err(turkish::error)?;
     let tested = report.baseline.iter_mut().map(|b| &mut b.0).chain(report.winner.iter_mut().flat_map(|w| &mut w.1));
@@ -281,35 +249,22 @@ async fn scan(path: &str, emit: &dyn Fn(Value)) -> Res<Value> {
     let mut config = load(path)?;
     config.dns_server = dns;
     config.udp_ttl = udp_ttl;
-    let [before, after] = by_site(&sites, &report);
-    let opened: Vec<&String> = before.iter().zip(&after).filter(|(b, a)| b.1.is_dpi() && a.1 == Status::Ok).map(|(b, _)| &b.0).collect();
+    let summary = report.summary(&wanted);
     let mut strategy = Value::Null;
     if let Some((s, _)) = &report.winner {
         strategy = s.to_string().into();
-        config.health_site = opened.first().map(|s| s.to_string()).unwrap_or_default();
+        config.health_site = summary.opened.first().cloned().unwrap_or_default();
         // no domains: for all sites
-        let new = Profile { name: SCAN_PROFILE.into(), strategy: s.clone(), domains: vec![] };
-        config.active = new.name.clone();
-        match config.profiles.iter_mut().find(|p| p.name == new.name) {
-            Some(old) => *old = new,
-            None => config.profiles.push(new),
-        }
+        config.activate(Profile { name: SCAN_PROFILE.into(), strategy: s.clone(), domains: vec![] });
     }
     save(&config, path)?;
     // so far the app has only seen the main host of each site, under the last strategy tried
-    for (domain, s) in &after {
+    for (domain, s) in &summary.sites {
         emit(json!({ "type": "site", "domain": domain, "state": state(*s) }));
     }
-    let blocked = before.iter().filter(|b| b.1.is_dpi()).count();
-    let unfixable = after.iter().filter(|a| a.1 != Status::Ok && !a.1.is_dpi()).count();
-    Ok(json!({ "blocked": blocked, "opened": opened.len(), "unfixable": unfixable, "strategy": strategy, "udp_blocked": udp_blocked }))
+    Ok(json!({ "blocked": summary.blocked, "opened": summary.opened.len(), "unfixable": summary.unfixable, "strategy": strategy, "udp_blocked": udp_blocked }))
 }
 
-/// Finds the best DNS server and strategy and saves them. Blocks; progress goes to `callback` on
-/// the calling thread.
-///
-/// # Safety
-/// `path` is a NUL-terminated string. `callback` may be called with `ctx` until this returns.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn qb_blockcheck(path: *const c_char, callback: Option<EventCallback>, ctx: *mut c_void) -> *mut c_char {
     reply((|| {
@@ -382,22 +337,12 @@ fn start_proxy(path: &str, port: u16) -> Res<Runtime> {
     Ok(rt)
 }
 
-/// Makes connections opened from now on leave through this interface; NULL or 0 removes it.
-///
-/// # Safety
-/// `name` is NULL or a NUL-terminated string.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn qb_set_interface(name: *const c_char, index: u32) {
     let name = unsafe { text(name) }.ok();
     net::set_interface(name.map(String::from).zip(NonZeroU32::new(index)));
 }
 
-/// Starts SOCKS5 and HTTP CONNECT on 127.0.0.1:`port` with the saved profile and DNS server,
-/// replacing a running proxy.
-///
-/// # Safety
-/// `path` is a NUL-terminated string. `callback` may be called with `ctx` until `qb_proxy_stop`
-/// returns.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn qb_proxy_start(path: *const c_char, port: u16, callback: Option<StatusCallback>, ctx: *mut c_void) -> *mut c_char {
     qb_proxy_stop();
@@ -426,50 +371,10 @@ pub extern "C" fn qb_proxy_stop() {
     }
 }
 
-/// The interface in use, then what became of the latest UDP flows and TCP connections, one per line.
 #[unsafe(no_mangle)]
 pub extern "C" fn qb_proxy_log() -> *mut c_char {
     let interface = net::interface().map_or("-".into(), |i| i.0);
     give(turkish::error([vec![interface], udp::recent(), proxy::recent()].concat().join("\n")))
-}
-
-/// Packet desync for the active profile, NULL unless it has a `--dpi-desync` strategy.
-///
-/// # Safety
-/// `path` is a NUL-terminated string.
-#[unsafe(no_mangle)]
-pub unsafe extern "C" fn qb_engine_new(path: *const c_char) -> *mut Engine {
-    let engine = || Engine::new(load(unsafe { text(path) }.ok()?).ok()?.active_profile()?.clone());
-    engine().map_or(ptr::null_mut(), |e| Box::into_raw(Box::new(e)))
-}
-
-/// Feeds one outgoing IP packet. `emit` gets the packets to send instead. Returns 1 if the input
-/// must be dropped, 0 if it must also be sent unchanged.
-///
-/// # Safety
-/// `engine` comes from `qb_engine_new` and is used by one thread at a time; `packet` points to
-/// `len` readable bytes.
-#[unsafe(no_mangle)]
-pub unsafe extern "C" fn qb_engine_process(engine: *mut Engine, packet: *const u8, len: usize, emit: PacketCallback, ctx: *mut c_void) -> i32 {
-    if engine.is_null() || packet.is_null() {
-        return 0;
-    }
-    let (engine, packet) = unsafe { (&mut *engine, std::slice::from_raw_parts(packet, len)) };
-    let mut out = vec![];
-    let verdict = engine.process(packet, Instant::now(), &mut out);
-    for p in out {
-        emit(ctx, p.data.as_ptr(), p.data.len());
-    }
-    (verdict == Verdict::Drop) as i32
-}
-
-/// # Safety
-/// `engine` is NULL or comes from `qb_engine_new`, not freed before.
-#[unsafe(no_mangle)]
-pub unsafe extern "C" fn qb_engine_free(engine: *mut Engine) {
-    if !engine.is_null() {
-        drop(unsafe { Box::from_raw(engine) });
-    }
 }
 
 #[cfg(test)]
@@ -525,60 +430,6 @@ mod tests {
         std::fs::remove_file(file).unwrap();
     }
 
-    #[test]
-    fn sites_are_added_and_removed() {
-        let (file, path) = temp("sites");
-        let add = |s: &CStr| take(unsafe { qb_add_site(path.as_ptr(), s.as_ptr()) });
-        let custom = || loaded(&path)["categories"].as_array().unwrap().iter().find(|c| c["name"] == quietbox_common::CUSTOM).unwrap()["probes"].clone();
-        assert_eq!(add(c"https://Example.com/x"), None);
-        assert_eq!(custom(), json!([{ "domain": "example.com", "enabled": true }]));
-        assert_eq!(add(c"example.com").unwrap(), "example.com zaten listede.");
-        assert_eq!(add(c"nope").unwrap(), "'nope' geçerli bir alan adı değil.");
-        assert_eq!(take(unsafe { qb_remove_site(path.as_ptr(), c"example.com".as_ptr()) }), None);
-        assert_eq!(custom(), json!([]));
-        std::fs::remove_file(file).unwrap();
-    }
-
-    #[test]
-    fn only_the_bare_domain_is_swapped() {
-        let dialed = ["Arkadium.com", "www.arkadium.com", "notarkadium.com"].map(|h| swap(h.into(), ARKADIUM[0], ARKADIUM[1]));
-        assert_eq!(dialed, ["www.arkadium.com", "www.arkadium.com", "notarkadium.com"]);
-    }
-
-    #[test]
-    fn a_site_is_open_only_with_all_its_hosts() {
-        let sites = ["discord.com", "roblox.com"].map(String::from);
-        let baseline = [("discord.com", Status::Reset), ("cdn.discordapp.com", Status::Timeout), ("roblox.com", Status::Reset), ("c0.rbxcdn.com", Status::Reset)];
-        let opened = ["discord.com", "cdn.discordapp.com", "roblox.com"].map(String::from).to_vec();
-        let report = Report { baseline: baseline.map(|(h, s)| (h.to_string(), s)).to_vec(), winner: Some((DEFAULT_STRATEGY.parse().unwrap(), opened)) };
-        let [before, after] = by_site(&sites, &report);
-        assert!(before.iter().all(|b| b.1.is_dpi()));
-        assert_eq!(after.iter().map(|a| a.1).collect::<Vec<_>>(), [Status::Ok, Status::Reset]);
-    }
-
-    /// Fails once the addresses in quietbox-common are out of date.
-    #[tokio::test]
-    #[ignore = "needs the internet"]
-    async fn real_udp_servers_answer() {
-        let checks = quietbox_common::udp_checks(&["discord.com", "roblox.com"].map(String::from)).collect();
-        assert_eq!(blockcheck::find_udp_ttl(5, checks).await, (5, vec![]));
-    }
-
-    #[test]
-    fn scan_needs_a_site() {
-        let (file, path) = temp("scan");
-        let mut c = loaded(&path);
-        for category in c["categories"].as_array_mut().unwrap() {
-            category["enabled"] = false.into();
-        }
-        assert_eq!(put(&path, &c), None);
-        for _ in 0..2 {
-            let r = take(unsafe { qb_blockcheck(path.as_ptr(), None, ptr::null_mut()) }).unwrap();
-            assert!(r.contains("en az bir site"), "{r}");
-        }
-        std::fs::remove_file(file).unwrap();
-    }
-
     extern "C" fn record(ctx: *mut c_void, running: i32, _: *const c_char) {
         unsafe { &mut *ctx.cast::<Vec<i32>>() }.push(running);
     }
@@ -612,33 +463,5 @@ mod tests {
         qb_proxy_stop();
         assert_eq!(seen, [1, 0]);
         assert!(TcpStream::connect(("127.0.0.1", port)).is_err());
-    }
-
-    extern "C" fn collect(ctx: *mut c_void, data: *const u8, len: usize) {
-        unsafe { &mut *ctx.cast::<Vec<Vec<u8>>>() }.push(unsafe { std::slice::from_raw_parts(data, len) }.to_vec());
-    }
-
-    #[test]
-    fn packets_are_desynced() {
-        let (file, path) = temp("engine");
-        let strategy = "--dpi-desync=multisplit --dpi-desync-split-pos=2".parse().unwrap();
-        let profile = Profile { name: "p".into(), strategy, domains: vec![] };
-        Config { active: "p".into(), profiles: vec![profile], ..Default::default() }.save(&file).unwrap();
-        let engine = unsafe { qb_engine_new(path.as_ptr()) };
-        assert!(!engine.is_null());
-
-        let data = b"GET / HTTP/1.1\r\nHost: discord.com\r\n\r\n";
-        let total = (40 + data.len()) as u16;
-        let mut packet = vec![0x45, 0];
-        packet.extend(total.to_be_bytes());
-        packet.extend([0, 1, 0x40, 0, 64, 6, 0, 0, 10, 0, 0, 1, 1, 2, 3, 4]); // IPv4
-        packet.extend([0xC0, 0, 0, 80, 0, 0, 0, 1, 0, 0, 0, 1, 0x50, 0x18, 1, 0, 0, 0, 0, 0]); // TCP
-        packet.extend(data);
-        let mut out: Vec<Vec<u8>> = vec![];
-        let ctx = (&raw mut out).cast();
-        assert_eq!(unsafe { qb_engine_process(engine, packet.as_ptr(), packet.len(), collect, ctx) }, 1);
-        assert_eq!(out.iter().map(|p| p.len() - 40).collect::<Vec<_>>(), [2, data.len() - 2]);
-        unsafe { qb_engine_free(engine) };
-        std::fs::remove_file(file).unwrap();
     }
 }

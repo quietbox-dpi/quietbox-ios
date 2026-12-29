@@ -4,13 +4,10 @@
  * "JSON" results are {"ok": ...} or {"error": "..."}. "Error" results are NULL on success,
  * otherwise a message in Turkish.
  */
-#include <stddef.h>
 #include <stdint.h>
 
 typedef void (*qb_status_cb)(void *ctx, int32_t running, const char *message);
 typedef void (*qb_event_cb)(void *ctx, const char *json);
-typedef void (*qb_packet_cb)(void *ctx, const uint8_t *data, size_t len);
-typedef struct qb_engine qb_engine;
 
 void qb_string_free(char *s);
 
@@ -32,14 +29,8 @@ void qb_blockcheck_cancel(void);
  * them. NULL or 0 removes it. Start a running proxy again afterwards. */
 void qb_set_interface(const char *name, uint32_t index);
 
-/* SOCKS5 (TCP and UDP) and HTTP CONNECT on 127.0.0.1:port. */
+/* SOCKS5 (TCP and UDP) and HTTP CONNECT on 127.0.0.1:port. Replaces a running proxy. */
 char *qb_proxy_start(const char *path, uint16_t port, qb_status_cb callback, void *ctx); /* error */
 void qb_proxy_stop(void);
 /* The interface in use, then the latest UDP flows and TCP connections, one per line. */
 char *qb_proxy_log(void);
-
-/* Packet desync. qb_engine_new returns NULL unless the active profile uses --dpi-desync.
- * qb_engine_process returns 1 if the input packet must be dropped. */
-qb_engine *qb_engine_new(const char *path);
-int32_t qb_engine_process(qb_engine *engine, const uint8_t *packet, size_t len, qb_packet_cb emit, void *ctx);
-void qb_engine_free(qb_engine *engine);
