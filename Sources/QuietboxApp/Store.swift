@@ -9,7 +9,6 @@ struct Config: Codable {
     var enabled: Bool
     var dns_server: String
     var dns_custom: [String]
-    var health_site: String
     var udp_ttl: Int
     var accent: String
     var theme: String

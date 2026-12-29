@@ -254,7 +254,6 @@ async fn scan(path: &str, emit: &dyn Fn(Value)) -> Res<Value> {
     let mut strategy = Value::Null;
     if let Some((s, _)) = &report.winner {
         strategy = s.to_string().into();
-        config.health_site = summary.opened.first().cloned().unwrap_or_default();
         // no domains: for all sites
         config.activate(Profile { name: SCAN_PROFILE.into(), strategy: s.clone(), domains: vec![] });
     }
@@ -333,7 +332,7 @@ fn start_proxy(path: &str, port: u16) -> Res<Runtime> {
     };
     let inner = rt.block_on(tokio::net::TcpListener::bind(("127.0.0.1", 0))).map_err(turkish::error)?;
     let addr = inner.local_addr().map_err(turkish::error)?;
-    rt.spawn(proxy::serve(inner, Arc::new(profile), resolve));
+    rt.spawn(proxy::serve(inner, Arc::new(profile), resolve, true));
     rt.spawn(udp::serve(listener, addr, dns, config.udp_ttl));
     Ok(rt)
 }
