@@ -10,18 +10,28 @@ struct QuietboxApp: App {
 
     var body: some Scene {
         WindowGroup {
-            let palette = Palette(accent: store.config?.accent)
-            RootView()
+            ThemedView()
                 .environmentObject(store)
                 .environmentObject(tunnel)
-                .environment(\.palette, palette)
-                .font(.bodyLarge)
-                .foregroundColor(palette.onSurface)
-                .tint(palette.primary)
-                .preferredColorScheme(.dark)
                 // a running proxy or tunnel read the file when it started
                 .onChange(of: store.revision) { _ in Task { await tunnel.restart() } }
         }
+    }
+}
+
+private struct ThemedView: View {
+    @Environment(\.colorScheme) private var system
+    @EnvironmentObject var store: Store
+
+    var body: some View {
+        let theme = store.config?.theme ?? "dark"
+        let palette = Palette(accent: store.config?.accent, light: theme == "light" || (theme == "system" && system == .light))
+        RootView()
+            .environment(\.palette, palette)
+            .font(.bodyLarge)
+            .foregroundColor(palette.onSurface)
+            .tint(palette.primary)
+            .preferredColorScheme(theme == "system" ? nil : theme == "light" ? .light : .dark)
     }
 }
 

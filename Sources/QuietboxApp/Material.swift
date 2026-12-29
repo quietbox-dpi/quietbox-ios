@@ -165,7 +165,7 @@ struct MaterialButton: View {
             case .filled: return (palette.primary, palette.onPrimary)
             case .tonal: return (palette.secondaryContainer, palette.onSecondaryContainer)
             case .text: return (.clear, palette.primary)
-            case .error: return (.clear, Palette.error)
+            case .error: return (.clear, palette.error)
             }
         }
 
@@ -238,7 +238,7 @@ struct Segments: View {
         HStack(spacing: 0) {
             ForEach(options) { option in
                 let on = option.id == selected
-                let ink = on ? palette.onPrimary : option.failed ? Palette.error : palette.onSurface
+                let ink = on ? palette.onPrimary : option.failed ? palette.error : palette.onSurface
                 Button { select(option.id) } label: {
                     Text(option.title)
                         .font(.labelLarge)

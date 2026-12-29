@@ -250,6 +250,7 @@ async fn scan(path: &str, emit: &dyn Fn(Value)) -> Res<Value> {
     config.dns_server = dns;
     config.udp_ttl = udp_ttl;
     let summary = report.summary(&wanted);
+    config.disable_probes(&summary.ip_blocked);
     let mut strategy = Value::Null;
     if let Some((s, _)) = &report.winner {
         strategy = s.to_string().into();
@@ -262,7 +263,7 @@ async fn scan(path: &str, emit: &dyn Fn(Value)) -> Res<Value> {
     for (domain, s) in &summary.sites {
         emit(json!({ "type": "site", "domain": domain, "state": state(*s) }));
     }
-    Ok(json!({ "blocked": summary.blocked, "opened": summary.opened.len(), "unfixable": summary.unfixable, "strategy": strategy, "udp_blocked": udp_blocked }))
+    Ok(json!({ "blocked": summary.blocked, "opened": summary.opened.len(), "unfixable": summary.unfixable, "ip_blocked": summary.ip_blocked, "strategy": strategy, "udp_blocked": udp_blocked }))
 }
 
 #[unsafe(no_mangle)]

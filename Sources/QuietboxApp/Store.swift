@@ -12,6 +12,7 @@ struct Config: Codable {
     var health_site: String
     var udp_ttl: Int
     var accent: String
+    var theme: String
     var active: String
     var categories: [Category]
     var profiles: [Profile]
@@ -34,10 +35,12 @@ struct ScanResult: Decodable {
     var unfixable: Int
     var strategy: String?
     var udpBlocked: [String]
+    var ipBlocked: [String]
 
     enum CodingKeys: String, CodingKey {
         case blocked, opened, unfixable, strategy
         case udpBlocked = "udp_blocked"
+        case ipBlocked = "ip_blocked"
     }
 }
 
@@ -244,6 +247,9 @@ final class Store: ObservableObject {
             }
             if r.unfixable > 0 {
                 text += "\n\(r.unfixable) siteye DNS veya IP engeli yüzünden ulaşılamadı. Stratejiler bunu çözemez."
+            }
+            if !r.ipBlocked.isEmpty {
+                text += "\nIP engeli olan siteler kapatıldı, bir sonraki kurulumda denenmeyecek: \(r.ipBlocked.joined(separator: ", "))"
             }
             if !r.udpBlocked.isEmpty {
                 text += "\n\(r.udpBlocked.joined(separator: ", ")) için UDP sunucularına ulaşılamadı. Siteler açılsa bile oyunlar ve sesli sohbet çalışmayabilir."

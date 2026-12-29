@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// The dark tonal scheme of the desktop app, in the user's accent colour.
+/// The dark or light tonal scheme of the desktop app, in the user's accent colour.
 struct Palette {
     let primary: Color
     let onPrimary: Color
@@ -18,34 +18,34 @@ struct Palette {
     let outline: Color
     let outlineVariant: Color
     // Material keeps these the same for every accent
-    static let error = Color(hex: 0xF2B8B5)
-    static let errorContainer = Color(hex: 0x8C1D18)
-    static let onErrorContainer = Color(hex: 0xF9DEDC)
-    static let warn = Color(hex: 0xE8C37B)
+    let error: Color
+    let warn: Color
 
-    init(accent: String?) {
+    init(accent: String?, light: Bool) {
         let seed = accent.flatMap(Accent.parse) ?? Accent.fallback
-        func shift(_ rgb: UInt32) -> Color { Color(hex: Accent.shift(rgb, seed: seed)) }
-        primary = shift(0x80D4C8)
-        onPrimary = shift(0x0A3731)
-        primaryContainer = shift(0x264C46)
-        onPrimaryContainer = shift(0x9CF1E4)
-        secondaryContainer = shift(0x334B47)
-        onSecondaryContainer = shift(0xCCE8E3)
-        surface = shift(0x0E1513)
-        surfaceContainerLow = shift(0x161D1C)
-        surfaceContainer = shift(0x1A2120)
-        surfaceContainerHigh = shift(0x252B2A)
-        surfaceContainerHighest = shift(0x303635)
-        onSurface = shift(0xDDE4E1)
-        onSurfaceVariant = shift(0xBEC9C6)
-        outline = shift(0x899390)
-        outlineVariant = shift(0x3F4947)
+        func shift(_ dark: UInt32, _ onLight: UInt32) -> Color { Color(hex: Accent.shift(light ? onLight : dark, seed: seed)) }
+        error = Color(hex: light ? 0xBA1A1A : 0xF2B8B5)
+        warn = Color(hex: light ? 0x8C5A00 : 0xE8C37B)
+        primary = shift(0x80D4C8, 0x006B60)
+        onPrimary = shift(0x0A3731, 0xFFFFFF)
+        primaryContainer = shift(0x264C46, 0x9CF1E4)
+        onPrimaryContainer = shift(0x9CF1E4, 0x00201C)
+        secondaryContainer = shift(0x334B47, 0xCCE8E3)
+        onSecondaryContainer = shift(0xCCE8E3, 0x05201C)
+        surface = shift(0x0E1513, 0xF5FBF8)
+        surfaceContainerLow = shift(0x161D1C, 0xEFF5F2)
+        surfaceContainer = shift(0x1A2120, 0xE9EFED)
+        surfaceContainerHigh = shift(0x252B2A, 0xE3EAE7)
+        surfaceContainerHighest = shift(0x303635, 0xDDE4E1)
+        onSurface = shift(0xDDE4E1, 0x171D1C)
+        onSurfaceVariant = shift(0xBEC9C6, 0x3F4947)
+        outline = shift(0x899390, 0x6F7977)
+        outlineVariant = shift(0x3F4947, 0xBEC9C6)
     }
 }
 
 private struct PaletteKey: EnvironmentKey {
-    static let defaultValue = Palette(accent: nil)
+    static let defaultValue = Palette(accent: nil, light: false)
 }
 
 extension EnvironmentValues {

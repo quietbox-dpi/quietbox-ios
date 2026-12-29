@@ -136,7 +136,7 @@ struct HomeView: View {
                 Supporting(text: !tunnel.running ? "Açmak için düğmeye basın"
                            : tunnel.mode == .tunnel ? "Sistem tüneli çalışıyor" : "Uygulamayı kapatırsanız proxy durur")
                 if let message = tunnel.message {
-                    Supporting(text: message, ink: Palette.error)
+                    Supporting(text: message, ink: palette.error)
                 }
             }
             .multilineTextAlignment(.center)
@@ -478,7 +478,7 @@ struct SettingsView: View {
             }
             if tunnel.locationDenied {
                 Tile {
-                    Supporting(text: "Konum izni yok, sessiz ses kullanılıyor. İzni iOS Ayarlar › Gizlilik › Konum Servisleri bölümünden verebilirsiniz.", ink: Palette.error)
+                    Supporting(text: "Konum izni yok, sessiz ses kullanılıyor. İzni iOS Ayarlar › Gizlilik › Konum Servisleri bölümünden verebilirsiniz.", ink: palette.error)
                         .padding(16)
                 }
             }
@@ -487,7 +487,12 @@ struct SettingsView: View {
 
     private var appearance: some View {
         let current = store.config.flatMap { Accent.parse($0.accent) } ?? Accent.fallback
-        return TileList(title: "Vurgu rengi") {
+        return TileList(title: "Görünüm") {
+            Tile {
+                Segments(options: [.init(id: "system", title: "Sistem"), .init(id: "dark", title: "Koyu"), .init(id: "light", title: "Açık")],
+                         selected: store.config?.theme ?? "dark") { theme in _ = store.edit { $0.theme = theme } }
+                    .padding(12)
+            }
             Tile {
                 HStack(spacing: 0) {
                     ForEach(Accent.presets, id: \.rgb) { swatch($0.rgb, $0.name, selected: $0.rgb == current) }
@@ -509,7 +514,7 @@ struct SettingsView: View {
             RoundedRectangle(cornerRadius: selected ? 12 : 18, style: .circular)
                 .fill(Color(hex: rgb))
                 .frame(width: 36, height: 36)
-                .overlay { Icon(symbol: .check, size: 20).foregroundColor(palette.onPrimary).scaleEffect(selected ? 1 : 0) }
+                .overlay { Icon(symbol: .check, size: 20).foregroundColor(Color(hex: 0x16380C)).scaleEffect(selected ? 1 : 0) }
                 .frame(maxWidth: .infinity, minHeight: 48)
                 .animation(Motion.spatial, value: selected)
         }
@@ -663,7 +668,7 @@ struct SetupView: View {
                 // as high as the switch, which is not always there
                 .frame(maxWidth: .infinity, minHeight: 48, alignment: .leading)
             if c.enabled && p.enabled, let state = store.sites[p.domain] {
-                Badge(text: state, ink: state == "Erişilebilir" ? nil : state == "Engelli" ? Palette.error : Palette.warn)
+                Badge(text: state, ink: state == "Erişilebilir" ? nil : state == "Engelli" ? palette.error : palette.warn)
             }
             if c.name == "Custom sites" && !store.scanning {
                 IconButton(symbol: .close, label: "Kaldır: \(p.domain)") { store.remove(site: p.domain) }
