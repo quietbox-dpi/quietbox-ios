@@ -28,6 +28,9 @@ use tokio::{runtime::Runtime, sync::oneshot};
 const SCAN_PROFILE: &str = "Automatic";
 /// Used by the proxy until the setup has found something better.
 const DEFAULT_STRATEGY: &str = "--split-pos=2";
+/// The server of the first never answers a ClientHello in two TLS records, which may be all that gets past the DPI.
+/// The CDN behind the second takes it, and has a certificate for both.
+const ARKADIUM: [&str; 2] = ["arkadium.com", "www.arkadium.com"];
 
 pub type StatusCallback = extern "C" fn(ctx: *mut c_void, running: i32, message: *const c_char);
 pub type EventCallback = extern "C" fn(ctx: *mut c_void, json: *const c_char);
@@ -171,6 +174,11 @@ pub unsafe extern "C" fn qb_remove_site(path: *const c_char, domain: *const c_ch
     })())
 }
 
+/// `host`, or `to` if it is `from`.
+fn swap(host: String, from: &str, to: &str) -> String {
+    if host.eq_ignore_ascii_case(from) { to.into() } else { host }
+}
+
 fn specs(c: &Config) -> Vec<String> {
     let mut v = dns_resolver::preset_specs();
     v.extend(c.dns_custom.iter().cloned());
@@ -251,17 +259,22 @@ async fn scan(path: &str, emit: &dyn Fn(Value)) -> Res<Value> {
         .spec
         .clone();
     let server = Arc::new(dns.parse::<Server>().map_err(turkish::error)?);
+    // tested where the proxy will connect to, reported as the site
+    let [site, cdn] = ARKADIUM;
     let on_event = |e| emit(match e {
-        Event::Baseline(domain, s) | Event::Probe(domain, s) => json!({ "type": "site", "domain": domain, "state": state(s) }),
+        Event::Baseline(domain, s) | Event::Probe(domain, s) => json!({ "type": "site", "domain": swap(domain, cdn, site), "state": state(s) }),
         Event::Trying { index, total, .. } => json!({ "type": "trying", "index": index, "total": total }),
     });
-    let hosts = quietbox_common::scan_hosts(&sites);
+    let mut hosts: Vec<_> = quietbox_common::scan_hosts(&sites).into_iter().map(|h| swap(h, site, cdn)).collect();
+    hosts.dedup(); // the two are neighbours
     let (candidates, mut runner) = (blockcheck::stream_candidates(), ProxyRunner::default());
     let (report, (udp_ttl, udp_blocked)) = tokio::join!(
         blockcheck::scan(&hosts, server, &candidates, &mut runner, on_event),
         blockcheck::find_udp_ttl(config.udp_ttl, quietbox_common::udp_checks(&sites).collect()),
     );
-    let report = report.map_err(turkish::error)?;
+    let mut report = report.map_err(turkish::error)?;
+    let tested = report.baseline.iter_mut().map(|b| &mut b.0).chain(report.winner.iter_mut().flat_map(|w| &mut w.1));
+    tested.for_each(|h| *h = swap(std::mem::take(h), cdn, site));
 
     let _lock = CONFIG.lock().unwrap();
     // read again: the user may have changed something while this ran
@@ -352,6 +365,7 @@ fn start_proxy(path: &str, port: u16) -> Res<Runtime> {
     let dns = server.clone();
     let resolve: proxy::Resolve = Arc::new(move |host| {
         let server = server.clone();
+        let host = swap(host, ARKADIUM[0], ARKADIUM[1]);
         Box::pin(async move { server.lookup(&host).await })
     });
     let listener = TcpListener::bind(("127.0.0.1", port)).map_err(turkish::error)?;
@@ -523,6 +537,12 @@ mod tests {
         assert_eq!(take(unsafe { qb_remove_site(path.as_ptr(), c"example.com".as_ptr()) }), None);
         assert_eq!(custom(), json!([]));
         std::fs::remove_file(file).unwrap();
+    }
+
+    #[test]
+    fn only_the_bare_domain_is_swapped() {
+        let dialed = ["Arkadium.com", "www.arkadium.com", "notarkadium.com"].map(|h| swap(h.into(), ARKADIUM[0], ARKADIUM[1]));
+        assert_eq!(dialed, ["www.arkadium.com", "www.arkadium.com", "notarkadium.com"]);
     }
 
     #[test]
