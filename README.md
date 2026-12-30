@@ -1,5 +1,7 @@
 # quietbox-ios
 
+English · [Türkçe](README.tr.md) · [Русский](README.ru.md)
+
 quietbox for iPhone: a SwiftUI app over [quietbox-core](https://github.com/quietbox-dpi/quietbox-core), built with Xcode on a Mac or with [xtool](https://github.com/xtool-org/xtool) on Linux. The interface is in Turkish, English and Russian: it follows the iOS language, with English for any other, and can be changed in the app's page in iOS Settings.
 
 ## Download
