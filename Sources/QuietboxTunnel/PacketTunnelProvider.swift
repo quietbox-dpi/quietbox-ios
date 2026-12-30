@@ -9,6 +9,7 @@ final class PacketTunnelProvider: NEPacketTunnelProvider {
         let conf = (protocolConfiguration as? NETunnelProviderProtocol)?.providerConfiguration
         let port = (conf?["port"] as? NSNumber)?.uint16Value ?? Shared.defaultPort
         let path = Shared.configPath
+        Shared.setLanguage()
         Shared.raiseFileLimit()
         if let message = qbTake(qb_proxy_start(path, port, nil, nil)) {
             return completionHandler(NSError(domain: "quietbox", code: 1, userInfo: [NSLocalizedDescriptionKey: message]))

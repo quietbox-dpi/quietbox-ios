@@ -15,7 +15,7 @@ private struct Screen<Content: View>: View {
         VStack(spacing: 0) {
             if let back, let title {
                 HStack(spacing: 4) {
-                    IconButton(symbol: .arrowBack, label: "Geri", ink: palette.onSurface, action: back)
+                    IconButton(symbol: .arrowBack, label: tr("Geri", "Back", "Назад"), ink: palette.onSurface, action: back)
                     Text(title).font(.titleLarge).accessibilityAddTraits(.isHeader)
                     Spacer(minLength: 0)
                 }
@@ -96,7 +96,7 @@ private struct PowerButton: View {
             .animation(Motion.effects, value: on)
         }
         .buttonStyle(PressStyle(ink: palette.onSurface, shape: Circle()))
-        .accessibilityLabel(on ? "Kapat" : "Aç")
+        .accessibilityLabel(on ? tr("Kapat", "Turn off", "Выключить") : tr("Aç", "Turn on", "Включить"))
     }
 }
 
@@ -132,9 +132,9 @@ struct HomeView: View {
                 if tunnel.running { tunnel.stop() } else { Task { await tunnel.start() } }
             }
             VStack(spacing: 4) {
-                Text(tunnel.running ? "Aktif" : "Kapalı").font(.headlineMedium)
-                Supporting(text: !tunnel.running ? "Açmak için düğmeye basın"
-                           : tunnel.mode == .tunnel ? "Sistem tüneli çalışıyor" : "Uygulamayı kapatırsanız proxy durur")
+                Text(tunnel.running ? tr("Aktif", "On", "Включено") : tr("Kapalı", "Off", "Выключено")).font(.headlineMedium)
+                Supporting(text: !tunnel.running ? tr("Açmak için düğmeye basın", "Press the button to turn it on", "Нажмите кнопку, чтобы включить")
+                           : tunnel.mode == .tunnel ? tr("Sistem tüneli çalışıyor", "The system tunnel is running", "Системный туннель работает") : tr("Uygulamayı kapatırsanız proxy durur", "Closing the app stops the proxy", "Если закрыть приложение, прокси остановится"))
                 if let message = tunnel.message {
                     Supporting(text: message, ink: palette.error)
                 }
@@ -147,14 +147,14 @@ struct HomeView: View {
         if let c = store.config {
             TileList {
                 if let profile = c.profiles.first(where: { $0.name == c.active }) {
-                    link("Strateji", shownProfile(profile.name), .tune) { openTab(2) }
+                    link(tr("Strateji", "Strategy", "Стратегия"), shownProfile(profile.name), .tune) { openTab(2) }
                 } else {
-                    link("Kurulumu başlat", "Bağlantınızda işe yarayan stratejiyi bulur", .setup) { open(.setup) }
+                    link(tr("Kurulumu başlat", "Start setup", "Начать настройку"), tr("Bağlantınızda işe yarayan stratejiyi bulur", "Finds the strategy that works on your connection", "Находит стратегию, которая работает на вашем подключении"), .setup) { open(.setup) }
                 }
                 let server = store.servers.first { $0.spec == c.dns_server }
-                link("DNS sunucusu", server.map { "\($0.name) · \($0.protocol)" } ?? c.dns_server, .dns) { openTab(1) }
+                link(tr("DNS sunucusu", "DNS server", "DNS-сервер"), server.map { "\($0.name) · \($0.protocol)" } ?? c.dns_server, .dns) { openTab(1) }
                 if tunnel.mode == .proxy {
-                    link("Uygulamaları bağla", "Potatso veya Wi-Fi ayarlarıyla", .link) { open(.connect) }
+                    link(tr("Uygulamaları bağla", "Connect apps", "Подключить приложения"), tr("Potatso veya Wi-Fi ayarlarıyla", "With Potatso or the Wi-Fi settings", "Через Potatso или настройки Wi-Fi"), .link) { open(.connect) }
                 }
             }
         }
@@ -195,31 +195,31 @@ struct ConnectView: View {
     }
 
     var body: some View {
-        Screen(title: "Uygulamaları bağla", subtitle: "quietbox yalnızca kendisine yönlendirilen trafiği açar. Aşağıdaki yollardan birini seçin.", back: back) {
+        Screen(title: tr("Uygulamaları bağla", "Connect apps", "Подключить приложения"), subtitle: tr("quietbox yalnızca kendisine yönlendirilen trafiği açar. Aşağıdaki yollardan birini seçin.", "quietbox only unblocks traffic that is sent to it. Pick one of the ways below.", "quietbox обрабатывает только направленный в него трафик. Выберите один из способов ниже."), back: back) {
             TileList(title: "Potatso") {
                 Tile {
                     VStack(alignment: .leading, spacing: 16) {
-                        step(1, "Yapılandırmayı kopyalayın.")
-                        CopyButton(title: "Potatso YAML'ını kopyala", text: yaml, kind: .filled).padding(.leading, 40)
-                        step(2, "Potatso'da Ana Sayfa › … › Bağlantı/Dosya ile İçe Aktar'ı açın.")
-                        step(3, "Metni Bağlantı alanına yapıştırıp Devam'a dokunun ve içe aktarın.")
-                        step(4, "Çıkış Modu Kural olsun, sonra Potatso'yu açın.")
+                        step(1, tr("Yapılandırmayı kopyalayın.", "Copy the configuration.", "Скопируйте конфигурацию."))
+                        CopyButton(title: tr("Potatso YAML'ını kopyala", "Copy the Potatso YAML", "Скопировать YAML для Potatso"), text: yaml, kind: .filled).padding(.leading, 40)
+                        step(2, tr("Potatso'da Ana Sayfa › … › Bağlantı/Dosya ile İçe Aktar'ı açın.", "In Potatso, open Home › … › Import via Link/File.", "В Potatso на главном экране откройте … › Import via Link/File."))
+                        step(3, tr("Metni Bağlantı alanına yapıştırıp Devam'a dokunun ve içe aktarın.", "Paste the text into the link field, continue and import it.", "Вставьте текст в поле ссылки, продолжите и импортируйте."))
+                        step(4, tr("Çıkış Modu Kural olsun, sonra Potatso'yu açın.", "Set the outbound mode to Rule, then turn Potatso on.", "Выберите режим по правилам (Rule), затем включите Potatso."))
                     }
                     .padding(16)
                 }
                 Tile {
-                    Row("Kill Switch kapalı olmalı", supporting: "Açıksa bağlantı döngüye girer ve internet kesilir.", leading: { Icon(symbol: .info) })
+                    Row(tr("Kill Switch kapalı olmalı", "Kill Switch must be off", "Kill Switch должен быть выключен"), supporting: tr("Açıksa bağlantı döngüye girer ve internet kesilir.", "If it is on, the connection loops and the internet stops working.", "Иначе соединение зациклится и интернет пропадёт."), leading: { Icon(symbol: .info) })
                 }
             }
             TileList(title: "Wi-Fi") {
                 Tile {
-                    Row("HTTP Proxy", supporting: "iOS Ayarlar › Wi-Fi › ağınız › HTTP Proxy › Elle\nSunucu 127.0.0.1, port \(tunnel.port.description). Mobil veriyi kapsamaz.")
+                    Row("HTTP Proxy", supporting: tr("iOS Ayarlar › Wi-Fi › ağınız › HTTP Proxy › Elle\nSunucu 127.0.0.1, port \(tunnel.port.description). Mobil veriyi kapsamaz.", "iOS Settings › Wi-Fi › your network › HTTP Proxy › Manual\nServer 127.0.0.1, port \(tunnel.port.description). Does not cover mobile data.", "Настройки iOS › Wi-Fi › ваша сеть › Прокси HTTP › Вручную\nСервер 127.0.0.1, порт \(tunnel.port.description). Не действует для мобильных данных."))
                 }
             }
-            TileList(title: "Diğer uygulamalar") {
+            TileList(title: tr("Diğer uygulamalar", "Other apps", "Другие приложения")) {
                 Tile {
                     Row("SOCKS5 / HTTP", supporting: "127.0.0.1:\(tunnel.port.description)")
-                    CopyButton(title: "Adresi kopyala", text: "socks5://127.0.0.1:\(tunnel.port)")
+                    CopyButton(title: tr("Adresi kopyala", "Copy the address", "Скопировать адрес"), text: "socks5://127.0.0.1:\(tunnel.port)")
                         .padding(.horizontal, 16)
                         .padding(.bottom, 12)
                 }
@@ -253,18 +253,18 @@ struct DNSView: View {
     }
 
     var body: some View {
-        Screen(title: "DNS", subtitle: "Şifreli DNS'e (DoH, DoT) yolda müdahale edilemez, düz DNS'e ise sıkça edilir.") {
+        Screen(title: "DNS", subtitle: tr("Şifreli DNS'e (DoH, DoT) yolda müdahale edilemez, düz DNS'e ise sıkça edilir.", "Encrypted DNS (DoH, DoT) cannot be tampered with on the way; plain DNS often is.", "Шифрованный DNS (DoH, DoT) нельзя подменить по пути, а обычный DNS подменяют часто.")) {
             TileList {
                 ForEach(providers, id: \.name) { provider($0.name, $0.servers) }
             }
             HStack(spacing: 16) {
-                MaterialButton(title: store.measuring ? "Ölçülüyor…" : "Hız testi yap", kind: .filled) { store.loadServers(measure: true) }
+                MaterialButton(title: store.measuring ? tr("Ölçülüyor…", "Measuring…", "Измерение…") : tr("Hız testi yap", "Run speed test", "Проверить скорость"), kind: .filled) { store.loadServers(measure: true) }
                     .disabled(store.measuring)
                 if store.measuring { Spinner().frame(width: 24, height: 24) }
             }
             TileList {
-                ExpandingTile(title: "Özel sunucu ekle", icon: .add) {
-                    EntryRow(label: "Adres", placeholder: "https://…, tls://… veya IP") { spec in
+                ExpandingTile(title: tr("Özel sunucu ekle", "Add a custom server", "Добавить свой сервер"), icon: .add) {
+                    EntryRow(label: tr("Adres", "Address", "Адрес"), placeholder: tr("https://…, tls://… veya IP", "https://…, tls://… or IP", "https://…, tls://… или IP")) { spec in
                         let saved = store.edit { if !$0.dns_custom.contains(spec) { $0.dns_custom.append(spec) } }
                         if saved { store.loadServers() }
                         return saved
@@ -285,7 +285,7 @@ struct DNSView: View {
             }) {
                 RadioMark(selected: selected)
             } trailing: {
-                if servers.contains(where: \.best) { Badge(text: "En iyi") }
+                if servers.contains(where: \.best) { Badge(text: tr("En iyi", "Best", "Лучший")) }
             }
             .accessibilityAddTraits(selected ? .isSelected : [])
             if selected && servers.count > 1 {
@@ -307,9 +307,9 @@ struct DNSView: View {
 
     private func detail(_ servers: [DNSServer]) -> String {
         servers.map { s in
-            if s.poisoned { return "\(s.protocol) müdahale var" }
+            if s.poisoned { return tr("\(s.protocol) müdahale var", "\(s.protocol) tampered", "\(s.protocol) подмена") }
             if !s.measured { return s.protocol }
-            return "\(s.protocol) " + (s.ms.map { "\($0) ms" } ?? "yanıt yok")
+            return "\(s.protocol) " + (s.ms.map { "\($0) ms" } ?? tr("yanıt yok", "no answer", "нет ответа"))
         }.joined(separator: " · ")
     }
 }
@@ -324,23 +324,23 @@ struct StrategiesView: View {
     @State private var strategy = ""
 
     var body: some View {
-        Screen(title: "Stratejiler", subtitle: "Etkin profil, stratejisini tüm sitelere veya yalnızca kendi alan adlarına uygular.") {
+        Screen(title: tr("Stratejiler", "Strategies", "Стратегии"), subtitle: tr("Etkin profil, stratejisini tüm sitelere veya yalnızca kendi alan adlarına uygular.", "The active profile applies its strategy to all sites, or only to its own domains.", "Активный профиль применяет свою стратегию ко всем сайтам или только к своим доменам.")) {
             if let profiles = store.config?.profiles, !profiles.isEmpty {
                 TileList {
                     ForEach(profiles, id: \.name, content: profile)
                 }
             } else {
-                Supporting(text: "Henüz profil yok. Kurulum sizin için bir tane oluşturur, isterseniz kendiniz de ekleyebilirsiniz.")
+                Supporting(text: tr("Henüz profil yok. Kurulum sizin için bir tane oluşturur, isterseniz kendiniz de ekleyebilirsiniz.", "No profiles yet. Setup makes one for you, or you can add your own.", "Профилей пока нет. Настройка создаст профиль за вас, либо добавьте свой."))
             }
             if adding {
-                TileList(title: "Yeni profil") {
+                TileList(title: tr("Yeni profil", "New profile", "Новый профиль")) {
                     Tile {
                         VStack(alignment: .trailing, spacing: 12) {
-                            OutlinedField(label: "Profil adı", placeholder: "Örn. Ev", text: $name)
-                            OutlinedField(label: "Strateji bayrakları", placeholder: "--split-pos=1,midsld", text: $strategy)
+                            OutlinedField(label: tr("Profil adı", "Profile name", "Имя профиля"), placeholder: tr("Örn. Ev", "E.g. Home", "Напр. Дом"), text: $name)
+                            OutlinedField(label: tr("Strateji bayrakları", "Strategy flags", "Флаги стратегии"), placeholder: "--split-pos=1,midsld", text: $strategy)
                             HStack(spacing: 8) {
-                                MaterialButton(title: "Vazgeç", kind: .text) { setAdding(false) }
-                                MaterialButton(title: "Kaydet", kind: .filled, action: add).disabled(name.isEmpty || strategy.isEmpty)
+                                MaterialButton(title: tr("Vazgeç", "Cancel", "Отмена"), kind: .text) { setAdding(false) }
+                                MaterialButton(title: tr("Kaydet", "Save", "Сохранить"), kind: .filled, action: add).disabled(name.isEmpty || strategy.isEmpty)
                             }
                         }
                         .padding(16)
@@ -348,7 +348,7 @@ struct StrategiesView: View {
                 }
                 .transition(.opacity)
             } else {
-                MaterialButton(title: "Yeni profil", icon: .add) { setAdding(true) }
+                MaterialButton(title: tr("Yeni profil", "New profile", "Новый профиль"), icon: .add) { setAdding(true) }
             }
         }
     }
@@ -358,7 +358,7 @@ struct StrategiesView: View {
         let open = expanded == p.name
         return Tile(selected: active) {
             HStack(spacing: 0) {
-                Row(shownProfile(p.name), supporting: p.domains.isEmpty ? "Tüm siteler" : "\(p.domains.count) alan adı",
+                Row(shownProfile(p.name), supporting: p.domains.isEmpty ? tr("Tüm siteler", "All sites", "Все сайты") : tr("\(p.domains.count) alan adı", "Domains: \(p.domains.count)", "Домены: \(p.domains.count)"),
                     action: { if !active { store.edit { $0.active = p.name } } },
                     leading: { RadioMark(selected: active) })
                 .accessibilityAddTraits(active ? .isSelected : [])
@@ -366,14 +366,14 @@ struct StrategiesView: View {
                     ExpandArrow(expanded: open).frame(width: 48, height: 48)
                 }
                 .buttonStyle(PressStyle(ink: .white, shape: Circle()))
-                .accessibilityLabel("Teknik detaylar: \(shownProfile(p.name))")
-                .accessibilityValue(open ? "Açık" : "Kapalı")
+                .accessibilityLabel(tr("Teknik detaylar: \(shownProfile(p.name))", "Technical details: \(shownProfile(p.name))", "Технические подробности: \(shownProfile(p.name))"))
+                .accessibilityValue(open ? tr("Açık", "Open", "Открыто") : tr("Kapalı", "Closed", "Закрыто"))
                 .padding(.trailing, 4)
             }
             if open {
                 VStack(alignment: .leading, spacing: 4) {
                     Flags(text: p.strategy)
-                    MaterialButton(title: "Sil", icon: .delete, kind: .error) { store.delete(profile: p.name) }
+                    MaterialButton(title: tr("Sil", "Delete", "Удалить"), icon: .delete, kind: .error) { store.delete(profile: p.name) }
                         .frame(maxWidth: .infinity, alignment: .trailing)
                 }
                 .padding(.leading, 56)
@@ -390,7 +390,7 @@ struct StrategiesView: View {
     private func add() {
         let stored = storedProfile(name.trimmingCharacters(in: .whitespaces))
         if store.config?.profiles.contains(where: { $0.name == stored }) == true {
-            store.notice = Notice(text: "\"\(shownProfile(stored))\" adlı bir profil zaten var.")
+            store.notice = Notice(text: tr("\"\(shownProfile(stored))\" adlı bir profil zaten var.", "There is already a profile named \"\(shownProfile(stored))\".", "Профиль «\(shownProfile(stored))» уже существует."))
             return
         }
         let saved = store.edit { c in
@@ -410,15 +410,15 @@ struct StrategiesView: View {
 private extension KeepAliveMethod {
     var title: String {
         switch self {
-        case .audio: return "Sessiz ses"
-        case .location: return "Konum"
+        case .audio: return tr("Sessiz ses", "Silent audio", "Беззвучное аудио")
+        case .location: return tr("Konum", "Location", "Геолокация")
         }
     }
 
     var detail: String {
         switch self {
-        case .audio: return "Duyulmayan bir ses çalar. Aramalar ve ses kullanan bazı uygulamalar bunu kesebilir."
-        case .location: return "Sese dokunmaz ama daha çok pil harcar. Konum izni ister ve iOS konum göstergesini açar. Konumunuz kaydedilmez."
+        case .audio: return tr("Duyulmayan bir ses çalar. Aramalar ve ses kullanan bazı uygulamalar bunu kesebilir.", "Plays a sound you cannot hear. Calls and some apps that use audio can interrupt it.", "Воспроизводит неслышный звук. Звонки и некоторые приложения со звуком могут его прервать.")
+        case .location: return tr("Sese dokunmaz ama daha çok pil harcar. Konum izni ister ve iOS konum göstergesini açar. Konumunuz kaydedilmez.", "Leaves audio alone but uses more battery. Asks for location access and shows the iOS location indicator. Your location is not stored.", "Не затрагивает звук, но расходует больше заряда. Запрашивает доступ к геолокации и включает индикатор iOS. Ваше местоположение не сохраняется.")
         }
     }
 }
@@ -430,18 +430,18 @@ struct SettingsView: View {
     @EnvironmentObject var tunnel: TunnelManager
 
     var body: some View {
-        Screen(title: "Ayarlar") {
-            TileList(title: "Bağlantı") {
+        Screen(title: tr("Ayarlar", "Settings", "Настройки")) {
+            TileList(title: tr("Bağlantı", "Connection", "Подключение")) {
                 Tile {
-                    Row("Kurulum", supporting: "Bağlantıyı yeniden test eder, DNS sunucusunu ve stratejiyi seçer", action: { open(.setup) }) {
+                    Row(tr("Kurulum", "Setup", "Настройка"), supporting: tr("Bağlantıyı yeniden test eder, DNS sunucusunu ve stratejiyi seçer", "Tests the connection again and picks the DNS server and the strategy", "Заново проверяет подключение и выбирает DNS-сервер и стратегию"), action: { open(.setup) }) {
                         Icon(symbol: .setup)
                     } trailing: {
                         Icon(symbol: .chevronRight)
                     }
                 }
-                ExpandingTile(title: "Proxy portu", supporting: String(tunnel.port), icon: .lan) {
-                    Supporting(text: "1024–65535 arasında bir sayı girin. Proxy'yi kullanan uygulamalarda da güncelleyin.")
-                    EntryRow(label: "Port", placeholder: String(tunnel.port), button: "Uygula", valid: { UInt16($0) ?? 0 >= 1024 }) { text in
+                ExpandingTile(title: tr("Proxy portu", "Proxy port", "Порт прокси"), supporting: String(tunnel.port), icon: .lan) {
+                    Supporting(text: tr("1024–65535 arasında bir sayı girin. Proxy'yi kullanan uygulamalarda da güncelleyin.", "Enter a number from 1024 to 65535. Update it in the apps that use the proxy too.", "Введите число от 1024 до 65535. Измените его и в приложениях, которые используют прокси."))
+                    EntryRow(label: tr("Port", "Port", "Порт"), placeholder: String(tunnel.port), button: tr("Uygula", "Apply", "Применить"), valid: { UInt16($0) ?? 0 >= 1024 }) { text in
                         guard let port = UInt16(text) else { return false }
                         tunnel.port = port
                         Task { await tunnel.restart() }
@@ -450,17 +450,17 @@ struct SettingsView: View {
                     .keyboardType(.numberPad)
                 }
                 if tunnel.mode == .proxy && tunnel.running {
-                    ExpandingTile(title: "Bağlantı günlüğü", icon: .log) {
+                    ExpandingTile(title: tr("Bağlantı günlüğü", "Connection log", "Журнал подключений"), icon: .log) {
                         TimelineView(.periodic(from: .now, by: 2)) { _ in Flags(text: qbTake(qb_proxy_log()) ?? "") }
                     }
                 }
             }
             if tunnel.mode == .proxy { background }
             appearance
-            TileList(title: "Hakkında") {
+            TileList(title: tr("Hakkında", "About", "О приложении")) {
                 Tile {
                     let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String
-                    Row("quietbox \(version ?? "")", supporting: tunnel.mode == .tunnel ? "Sistem tüneli" : "Yerel SOCKS5 / HTTP proxy",
+                    Row("quietbox \(version ?? "")", supporting: tunnel.mode == .tunnel ? tr("Sistem tüneli", "System tunnel", "Системный туннель") : tr("Yerel SOCKS5 / HTTP proxy", "Local SOCKS5 / HTTP proxy", "Локальный прокси SOCKS5 / HTTP"),
                         leading: { Icon(symbol: .info) })
                 }
             }
@@ -468,7 +468,7 @@ struct SettingsView: View {
     }
 
     private var background: some View {
-        TileList(title: "Arka planda çalışma") {
+        TileList(title: tr("Arka planda çalışma", "Running in the background", "Работа в фоне")) {
             ForEach(KeepAliveMethod.allCases, id: \.self) { method in
                 let selected = tunnel.keepAliveMethod == method
                 Tile(selected: selected) {
@@ -478,7 +478,7 @@ struct SettingsView: View {
             }
             if tunnel.locationDenied {
                 Tile {
-                    Supporting(text: "Konum izni yok, sessiz ses kullanılıyor. İzni iOS Ayarlar › Gizlilik › Konum Servisleri bölümünden verebilirsiniz.", ink: palette.error)
+                    Supporting(text: tr("Konum izni yok, sessiz ses kullanılıyor. İzni iOS Ayarlar › Gizlilik › Konum Servisleri bölümünden verebilirsiniz.", "No location access, using silent audio. You can allow it in iOS Settings › Privacy › Location Services.", "Нет доступа к геолокации, используется беззвучное аудио. Разрешить можно в Настройки iOS › Конфиденциальность › Службы геолокации."), ink: palette.error)
                         .padding(16)
                 }
             }
@@ -487,21 +487,21 @@ struct SettingsView: View {
 
     private var appearance: some View {
         let current = store.config.flatMap { Accent.parse($0.accent) } ?? Accent.fallback
-        return TileList(title: "Görünüm") {
+        return TileList(title: tr("Görünüm", "Appearance", "Внешний вид")) {
             Tile {
-                Segments(options: [.init(id: "system", title: "Sistem"), .init(id: "dark", title: "Koyu"), .init(id: "light", title: "Açık")],
+                Segments(options: [.init(id: "system", title: tr("Sistem", "System", "Система")), .init(id: "dark", title: tr("Koyu", "Dark", "Тёмная")), .init(id: "light", title: tr("Açık", "Light", "Светлая"))],
                          selected: store.config?.theme ?? "dark") { theme in _ = store.edit { $0.theme = theme } }
                     .padding(12)
             }
             Tile {
                 HStack(spacing: 0) {
-                    ForEach(Accent.presets, id: \.rgb) { swatch($0.rgb, $0.name, selected: $0.rgb == current) }
+                    ForEach(Accent.presets, id: \.rgb) { swatch($0.rgb, tr($0.tr, $0.en, $0.ru), selected: $0.rgb == current) }
                 }
                 .padding(.horizontal, 8)
                 .padding(.vertical, 12)
             }
-            ExpandingTile(title: "Özel renk", supporting: Accent.hex(current), icon: .palette) {
-                EntryRow(label: "Renk kodu", placeholder: Accent.hex(current), button: "Uygula", valid: { Accent.parse($0) != nil }) {
+            ExpandingTile(title: tr("Özel renk", "Custom colour", "Свой цвет"), supporting: Accent.hex(current), icon: .palette) {
+                EntryRow(label: tr("Renk kodu", "Colour code", "Код цвета"), placeholder: Accent.hex(current), button: tr("Uygula", "Apply", "Применить"), valid: { Accent.parse($0) != nil }) {
                     Accent.parse($0).map(setAccent) ?? false
                 }
             }
@@ -540,15 +540,15 @@ struct SetupView: View {
     @State private var expanded: String?
 
     var body: some View {
-        Screen(title: welcome ? "quietbox'a hoş geldiniz" : "Kurulum",
-               subtitle: "Bağlantınızda nelerin engellendiğini ve bunların nasıl açılacağını bulur. Başlamadan önce diğer VPN'leri kapatın ve bitene kadar uygulamada kalın.",
+        Screen(title: welcome ? tr("quietbox'a hoş geldiniz", "Welcome to quietbox", "Добро пожаловать в quietbox") : tr("Kurulum", "Setup", "Настройка"),
+               subtitle: tr("Bağlantınızda nelerin engellendiğini ve bunların nasıl açılacağını bulur. Başlamadan önce diğer VPN'leri kapatın ve bitene kadar uygulamada kalın.", "Finds out what is blocked on your connection and how to unblock it. Turn off other VPNs before you start, and stay in the app until it is done.", "Определяет, что заблокировано на вашем подключении и как это открыть. Перед началом отключите другие VPN и не выходите из приложения до завершения."),
                back: welcome || store.scanning ? nil : leave) {
             TileList {
                 Tile {
                     VStack(alignment: .leading, spacing: 16) {
-                        step(.dns, "DNS sunucularını karşılaştır")
-                        step(.sites, "Siteleri kontrol et")
-                        step(.strategies, "Strateji bul")
+                        step(.dns, tr("DNS sunucularını karşılaştır", "Compare DNS servers", "Сравнить DNS-серверы"))
+                        step(.sites, tr("Siteleri kontrol et", "Check the sites", "Проверить сайты"))
+                        step(.strategies, tr("Strateji bul", "Find a strategy", "Найти стратегию"))
                         if store.phase == .strategies {
                             VStack(alignment: .leading, spacing: 8) {
                                 LinearProgress(value: store.progress)
@@ -564,7 +564,7 @@ struct SetupView: View {
             }
             if store.phase == .done, let result = store.result {
                 VStack(alignment: .leading, spacing: 8) {
-                    Text("Kurulum tamamlandı").font(.titleMedium)
+                    Text(tr("Kurulum tamamlandı", "Setup is done", "Настройка завершена")).font(.titleMedium)
                     Text(result.text).font(.bodyMedium)
                     if let strategy = result.strategy { Flags(text: strategy) }
                 }
@@ -574,11 +574,11 @@ struct SetupView: View {
                 .background(palette.primaryContainer, in: RoundedRectangle(cornerRadius: Metrics.outerRadius, style: .circular))
                 .transition(.opacity.combined(with: .scale(scale: 0.9)))
             }
-            TileList(title: "Test edilecek siteler") {
+            TileList(title: tr("Test edilecek siteler", "Sites to test", "Сайты для проверки")) {
                 ForEach(Array((store.config?.categories ?? []).enumerated()), id: \.element.name) { category($0.offset, $0.element) }
                 if !store.scanning {
                     Tile {
-                        EntryRow(label: "Eklenecek site", placeholder: "ornek.com") { store.add(site: $0) }
+                        EntryRow(label: tr("Eklenecek site", "Site to add", "Добавить сайт"), placeholder: tr("ornek.com", "example.com", "example.com")) { store.add(site: $0) }
                             .keyboardType(.URL)
                             .padding(.horizontal, 16)
                             .padding(.vertical, 12)
@@ -593,13 +593,13 @@ struct SetupView: View {
         HStack(spacing: 8) {
             switch store.phase {
             case .idle:
-                MaterialButton(title: "Başlat", kind: .filled) { store.scan() }
-                if welcome { MaterialButton(title: "Şimdilik atla", kind: .text, action: leave) }
+                MaterialButton(title: tr("Başlat", "Start", "Начать"), kind: .filled) { store.scan() }
+                if welcome { MaterialButton(title: tr("Şimdilik atla", "Skip for now", "Пропустить"), kind: .text, action: leave) }
             case .done:
-                MaterialButton(title: "quietbox'ı aç", kind: .filled, action: start)
-                MaterialButton(title: "Tekrar çalıştır") { store.scan() }
+                MaterialButton(title: tr("quietbox'ı aç", "Start quietbox", "Запустить quietbox"), kind: .filled, action: start)
+                MaterialButton(title: tr("Tekrar çalıştır", "Run again", "Повторить")) { store.scan() }
             default:
-                MaterialButton(title: "Vazgeç") { store.cancelScan() }
+                MaterialButton(title: tr("Vazgeç", "Cancel", "Отмена")) { store.cancelScan() }
             }
         }
     }
@@ -623,7 +623,7 @@ struct SetupView: View {
                 .foregroundColor(done || now ? palette.onSurface : palette.onSurfaceVariant)
         }
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(text + (done ? ", tamamlandı" : now ? ", sürüyor" : ", bekliyor"))
+        .accessibilityLabel(text + (done ? tr(", tamamlandı", ", done", ", готово") : now ? tr(", sürüyor", ", in progress", ", выполняется") : tr(", bekliyor", ", waiting", ", ожидает")))
     }
 
     private func category(_ index: Int, _ c: Config.Category) -> some View {
@@ -632,10 +632,10 @@ struct SetupView: View {
         let active = c.enabled ? c.probes.filter(\.enabled).count : 0
         return Tile {
             HStack(spacing: 0) {
-                Row(title, supporting: "\(active) / \(c.probes.count) site", action: {
+                Row(title, supporting: tr("\(active) / \(c.probes.count) site", "Sites: \(active) / \(c.probes.count)", "Сайты: \(active) / \(c.probes.count)"), action: {
                     withAnimation(Motion.spatial) { expanded = open ? nil : c.name }
                 }, leading: { ExpandArrow(expanded: open) })
-                .accessibilityValue(open ? "Açık" : "Kapalı")
+                .accessibilityValue(open ? tr("Açık", "Open", "Открыто") : tr("Kapalı", "Closed", "Закрыто"))
                 // nothing can be changed during the test
                 if !store.scanning {
                     Switch(label: title, isOn: c.enabled) { store.toggle(category: index) }
@@ -646,7 +646,7 @@ struct SetupView: View {
             if open {
                 VStack(spacing: 0) {
                     if c.probes.isEmpty {
-                        Supporting(text: "Eklediğiniz siteler burada görünür.").frame(maxWidth: .infinity, minHeight: 48, alignment: .leading)
+                        Supporting(text: tr("Eklediğiniz siteler burada görünür.", "Sites you add appear here.", "Здесь появятся добавленные вами сайты.")).frame(maxWidth: .infinity, minHeight: 48, alignment: .leading)
                     }
                     ForEach(c.probes, id: \.domain) { site($0, in: c, index) }
                 }
@@ -668,10 +668,10 @@ struct SetupView: View {
                 // as high as the switch, which is not always there
                 .frame(maxWidth: .infinity, minHeight: 48, alignment: .leading)
             if c.enabled && p.enabled, let state = store.sites[p.domain] {
-                Badge(text: state, ink: state == "Erişilebilir" ? nil : state == "Engelli" ? palette.error : palette.warn)
+                Badge(text: shownState(state), ink: state == "ok" ? nil : state == "blocked" ? palette.error : palette.warn)
             }
             if c.name == "Custom sites" && !store.scanning {
-                IconButton(symbol: .close, label: "Kaldır: \(p.domain)") { store.remove(site: p.domain) }
+                IconButton(symbol: .close, label: tr("Kaldır: \(p.domain)", "Remove: \(p.domain)", "Удалить: \(p.domain)")) { store.remove(site: p.domain) }
             }
             if !store.scanning {
                 Switch(label: p.domain, isOn: p.enabled) { store.toggle(category: index, domain: p.domain) }

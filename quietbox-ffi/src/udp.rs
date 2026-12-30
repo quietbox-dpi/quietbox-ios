@@ -1,5 +1,6 @@
 //! SOCKS5 UDP ASSOCIATE (RFC 1928), which core's proxy does not have. Sits in front of it and hands
 //! every other request over.
+use crate::i18n::tr;
 use core_engine::net;
 use dns_resolver::Server;
 use std::{
@@ -44,10 +45,10 @@ struct Flow {
 
 impl Drop for Flow {
     fn drop(&mut self) {
-        let end = format!("{} ms, okunamayan {}", self.opened.elapsed().as_millis(), self.unreadable);
+        let end = tr!("{} ms, okunamayan {}", "{} ms, unreadable {}", "{} мс, нечитаемых {}", self.opened.elapsed().as_millis(), self.unreadable);
         match self.to {
-            Some(to) => log(format!("{to}: kapandı, giden {}, gelen {}, {end}", self.sent, self.received)),
-            None if !self.dns => log(format!("veri gelmeden kapandı, {end}")),
+            Some(to) => log(tr!("{to}: kapandı, giden {}, gelen {}, {end}", "{to}: closed, sent {}, received {}, {end}", "{to}: закрыто, отправлено {}, получено {}, {end}", self.sent, self.received)),
+            None if !self.dns => log(tr!("veri gelmeden kapandı, {end}", "closed without data, {end}", "закрыто без данных, {end}")),
             None => {}
         }
     }
@@ -94,7 +95,7 @@ async fn handle(mut client: TcpStream, proxy: SocketAddr, dns: Arc<Server>, fake
         if head[..2] == [5, 3] {
             let result = associate(client, dns, fake_ttl).await;
             if let Err(e) = &result {
-                log(format!("hata: {e}"));
+                log(tr!("hata: {e}", "error: {e}", "ошибка: {e}"));
             }
             return result;
         }
@@ -155,7 +156,7 @@ async fn associate(mut control: TcpStream, dns: Arc<Server>, fake_ttl: u8) -> io
             flow.received += 1;
             // only known peers, as anyone can send here and the set would grow
             if sent.contains(&peer) && answered.insert(peer) {
-                log(format!("{peer}: yanıt geldi"));
+                log(tr!("{peer}: yanıt geldi", "{peer}: answered", "{peer}: получен ответ"));
             }
             if let Some(client) = client {
                 let _ = relay.send_to(&[&header(peer), &buf[..n]].concat(), client).await;
@@ -165,7 +166,7 @@ async fn associate(mut control: TcpStream, dns: Arc<Server>, fake_ttl: u8) -> io
         if *client.get_or_insert(peer) != peer {
             // another app
             if others.insert(peer) {
-                log(format!("{peer}: başka istemci, yok sayıldı"));
+                log(tr!("{peer}: başka istemci, yok sayıldı", "{peer}: another client, ignored", "{peer}: другой клиент, пропущен"));
             }
             continue;
         }
@@ -196,7 +197,7 @@ async fn associate(mut control: TcpStream, dns: Arc<Server>, fake_ttl: u8) -> io
                 None => {
                     // IPv4 comes first
                     let Some(ip) = dns.lookup(&name).await.ok().and_then(|ips| ips.first().copied()) else {
-                        log(format!("{name}: DNS yanıtı yok"));
+                        log(tr!("{name}: DNS yanıtı yok", "{name}: no DNS answer", "{name}: нет ответа DNS"));
                         continue;
                     };
                     names.insert(name, ip);
@@ -215,7 +216,7 @@ async fn associate(mut control: TcpStream, dns: Arc<Server>, fake_ttl: u8) -> io
         if let Some(out) = if ip.is_ipv4() { Some(&v4) } else { v6.as_ref() } {
             let result = out.send_to(data, to).await;
             if first {
-                log(format!("{to}: {}", result.map_or_else(|e| e.to_string(), |_| "gönderildi".into())));
+                log(format!("{to}: {}", result.map_or_else(|e| e.to_string(), |_| tr!("gönderildi", "sent", "отправлено"))));
             }
         }
     }

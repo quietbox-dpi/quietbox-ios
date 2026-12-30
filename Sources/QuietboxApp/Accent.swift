@@ -4,9 +4,11 @@ import Foundation
 enum Accent {
     static let fallback: UInt32 = 0x9BD48A
     static let base: UInt32 = 0x80D4C8
-    static let presets: [(rgb: UInt32, name: String)] = [
-        (fallback, "Yeşil"), (base, "Turkuaz"), (0x8AB4F8, "Mavi"), (0xB9A7F2, "Mor"),
-        (0xF2A7C3, "Pembe"), (0xF0A98A, "Turuncu"), (0xE6C675, "Sarı"),
+    static let presets: [(rgb: UInt32, tr: String, en: String, ru: String)] = [
+        (fallback, "Yeşil", "Green", "Зелёный"), (base, "Turkuaz", "Turquoise", "Бирюзовый"),
+        (0x8AB4F8, "Mavi", "Blue", "Синий"), (0xB9A7F2, "Mor", "Purple", "Фиолетовый"),
+        (0xF2A7C3, "Pembe", "Pink", "Розовый"), (0xF0A98A, "Turuncu", "Orange", "Оранжевый"),
+        (0xE6C675, "Sarı", "Yellow", "Жёлтый"),
     ]
 
     /// `#RRGGBB`, with or without the `#`.

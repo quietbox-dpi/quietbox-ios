@@ -58,10 +58,10 @@ private struct Reply<T: Decodable>: Decodable {
 
 private func decode<T: Decodable>(_ json: String?) -> Result<T, Failure> {
     guard let json, let reply = try? JSONDecoder().decode(Reply<T>.self, from: Data(json.utf8)) else {
-        return .failure(Failure(message: "Beklenmeyen yanıt."))
+        return .failure(Failure(message: tr("Beklenmeyen yanıt.", "Unexpected answer.", "Неожиданный ответ.")))
     }
     if let ok = reply.ok { return .success(ok) }
-    return .failure(Failure(message: reply.error ?? "Beklenmeyen yanıt."))
+    return .failure(Failure(message: reply.error ?? tr("Beklenmeyen yanıt.", "Unexpected answer.", "Неожиданный ответ.")))
 }
 
 struct Failure: Error { var message: String }
@@ -74,19 +74,30 @@ private func scanCallback(_ ctx: UnsafeMutableRawPointer?, _ json: UnsafePointer
     DispatchQueue.main.async { store.scanEvent(data) }
 }
 
-/// "Automatic" is what the configuration stores, "Otomatik" what the user sees.
-func shownProfile(_ name: String) -> String { name == "Automatic" ? "Otomatik" : name }
-func storedProfile(_ name: String) -> String { name == "Otomatik" ? "Automatic" : name }
+/// "Automatic" is what the configuration stores, this what the user sees.
+private let automatic = tr("Otomatik", "Automatic", "Авто")
+func shownProfile(_ name: String) -> String { name == "Automatic" ? automatic : name }
+func storedProfile(_ name: String) -> String { name == automatic ? "Automatic" : name }
+
+/// For the codes of `state` in the FFI.
+func shownState(_ code: String) -> String {
+    switch code {
+    case "ok": return tr("Erişilebilir", "Reachable", "Доступен")
+    case "blocked": return tr("Engelli", "Blocked", "Заблокирован")
+    case "dns": return tr("DNS yanıtı yok", "No DNS answer", "Нет ответа DNS")
+    default: return tr("IP engelli", "IP blocked", "Блокировка по IP")
+    }
+}
 
 func shownCategory(_ name: String) -> String {
     switch name {
-    case "Gaming & Community": return "Oyun ve Topluluk"
-    case "Developer, Links & Hosting": return "Yazılım ve Bağlantı"
-    case "eSIM Stores", "eSIM stores": return "eSIM Mağazaları"
-    case "Radio, Audio & Media": return "Radyo, Ses ve Medya"
-    case "Sports & Tickets": return "Spor ve Bilet"
-    case "News & Reference": return "Haber ve Kaynak"
-    case "Custom sites": return "Özel Siteler"
+    case "Gaming & Community": return tr("Oyun ve Topluluk", "Gaming & Community", "Игры и сообщества")
+    case "Developer, Links & Hosting": return tr("Yazılım ve Bağlantı", "Developer, Links & Hosting", "Разработка и ссылки")
+    case "eSIM Stores", "eSIM stores": return tr("eSIM Mağazaları", "eSIM Stores", "Магазины eSIM")
+    case "Radio, Audio & Media": return tr("Radyo, Ses ve Medya", "Radio, Audio & Media", "Радио, аудио и медиа")
+    case "Sports & Tickets": return tr("Spor ve Bilet", "Sports & Tickets", "Спорт и билеты")
+    case "News & Reference": return tr("Haber ve Kaynak", "News & Reference", "Новости и справка")
+    case "Custom sites": return tr("Özel Siteler", "Custom sites", "Свои сайты")
     default: return name
     }
 }
@@ -154,7 +165,7 @@ final class Store: ObservableObject {
         guard let c = config, let i = c.profiles.firstIndex(where: { $0.name == name }) else { return }
         let old = c.profiles[i]
         guard edit({ $0.profiles.remove(at: i) }) else { return }
-        notice = Notice(text: "\"\(shownProfile(name))\" profili silindi.") { [weak self] in
+        notice = Notice(text: tr("\"\(shownProfile(name))\" profili silindi.", "Deleted the profile \"\(shownProfile(name))\".", "Профиль «\(shownProfile(name))» удалён.")) { [weak self] in
             self?.edit { now in
                 now.profiles.insert(old, at: min(i, now.profiles.count))
                 now.active = c.active
@@ -226,7 +237,7 @@ final class Store: ObservableObject {
         } else if e.type == "trying", let i = e.index, let n = e.total, n > 0 {
             progress = Double(i) / Double(n)
             phase = .strategies
-            trying = "Strateji deneniyor: \(i + 1) / \(n)"
+            trying = tr("Strateji deneniyor: \(i + 1) / \(n)", "Trying strategy: \(i + 1) / \(n)", "Проверка стратегии: \(i + 1) / \(n)")
         }
     }
 
@@ -238,20 +249,34 @@ final class Store: ObservableObject {
         case .success(let r):
             var text: String
             if r.strategy != nil {
-                text = "Açılan engelli site: \(r.opened) / \(r.blocked). \"Otomatik\" profili olarak kaydedildi."
+                text = tr("Açılan engelli site: \(r.opened) / \(r.blocked). \"\(automatic)\" profili olarak kaydedildi.",
+                          "Blocked sites opened: \(r.opened) / \(r.blocked). Saved as the profile \"\(automatic)\".",
+                          "Открыто заблокированных сайтов: \(r.opened) / \(r.blocked). Сохранено как профиль «\(automatic)».")
             } else if r.blocked == 0 {
-                text = "Paket incelemesiyle engellenen site yok, bu yüzden yalnızca DNS değiştirildi."
+                text = tr("Paket incelemesiyle engellenen site yok, bu yüzden yalnızca DNS değiştirildi.",
+                          "No site is blocked by packet inspection, so only the DNS was changed.",
+                          "Нет сайтов, заблокированных анализом пакетов, поэтому изменён только DNS.")
             } else {
-                text = "\(r.blocked) engelli sitenin hiçbiri açılamadı. Yalnızca DNS değiştirildi."
+                text = tr("\(r.blocked) engelli sitenin hiçbiri açılamadı. Yalnızca DNS değiştirildi.",
+                          "Blocked sites opened: 0 / \(r.blocked). Only the DNS was changed.",
+                          "Открыто заблокированных сайтов: 0 / \(r.blocked). Изменён только DNS.")
             }
             if r.unfixable > 0 {
-                text += "\n\(r.unfixable) siteye DNS veya IP engeli yüzünden ulaşılamadı. Stratejiler bunu çözemez."
+                text += "\n" + tr("\(r.unfixable) siteye DNS veya IP engeli yüzünden ulaşılamadı. Stratejiler bunu çözemez.",
+                                  "Sites unreachable because of a DNS or IP block: \(r.unfixable). Strategies cannot fix this.",
+                                  "Сайты, недоступные из-за блокировки DNS или IP: \(r.unfixable). Стратегии здесь не помогут.")
             }
             if !r.ipBlocked.isEmpty {
-                text += "\nIP engeli olan siteler kapatıldı, bir sonraki kurulumda denenmeyecek: \(r.ipBlocked.joined(separator: ", "))"
+                text += "\n" + tr("IP engeli olan siteler kapatıldı, bir sonraki kurulumda denenmeyecek:",
+                                  "Sites blocked by IP were turned off and will not be tested in the next setup:",
+                                  "Сайты, заблокированные по IP, отключены и не будут проверяться при следующей настройке:")
+                    + " " + r.ipBlocked.joined(separator: ", ")
             }
             if !r.udpBlocked.isEmpty {
-                text += "\n\(r.udpBlocked.joined(separator: ", ")) için UDP sunucularına ulaşılamadı. Siteler açılsa bile oyunlar ve sesli sohbet çalışmayabilir."
+                let names = r.udpBlocked.joined(separator: ", ")
+                text += "\n" + tr("\(names) için UDP sunucularına ulaşılamadı. Siteler açılsa bile oyunlar ve sesli sohbet çalışmayabilir.",
+                                  "Could not reach the UDP servers of \(names). Games and voice chat may not work even if the sites open.",
+                                  "UDP-серверы недоступны: \(names). Игры и голосовой чат могут не работать, даже если сайты открываются.")
             }
             phase = .done
             result = SetupResult(text: text, strategy: r.strategy)

@@ -8,6 +8,9 @@ resources:
   - Support/Fonts/Roboto-Medium.ttf
   - Support/Fonts/QuietboxSymbols-Regular.ttf
   - Support/Fonts/QuietboxSymbols-Filled.ttf
+  - Support/en.lproj
+  - Support/ru.lproj
+  - Support/tr.lproj
 entitlementsPath: Support/Paid.entitlements
 extensions:
   - product: QuietboxTunnel

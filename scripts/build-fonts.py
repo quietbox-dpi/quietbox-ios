@@ -31,10 +31,10 @@ def cut(data, axes, family, style, unicodes, features):
 
 OUT.mkdir(exist_ok=True)
 roboto = get(ROBOTO + "Roboto%5Bwdth,wght%5D.ttf")
-# Latin with the Turkish letters, and general punctuation; iOS falls back to its own font for the rest
-latin = [*range(0x20, 0x7F), *range(0xA0, 0x180), *range(0x2010, 0x2040)]
+# Latin with the Turkish letters, Russian, and general punctuation; iOS falls back to its own font for the rest
+letters = [*range(0x20, 0x7F), *range(0xA0, 0x180), 0x401, *range(0x410, 0x450), 0x451, *range(0x2010, 0x2040)]
 for style, weight in ("Regular", 400), ("Medium", 500):
-    cut(roboto, {"wght": weight, "wdth": 100}, "Roboto", style, latin, ["kern", "mark", "mkmk", "ccmp", "locl", "tnum"])
+    cut(roboto, {"wght": weight, "wdth": 100}, "Roboto", style, letters, ["kern", "mark", "mkmk", "ccmp", "locl", "tnum"])
 
 symbols = get(SYMBOLS + "variablefont/MaterialSymbolsRounded%5BFILL,GRAD,opsz,wght%5D.ttf")
 source = (ROOT / "Sources/QuietboxApp/Material.swift").read_text()

@@ -1,3 +1,4 @@
+import QuietboxShared
 import SwiftUI
 
 /// The screens that cover the tabs.
@@ -7,6 +8,8 @@ enum Page { case setup, connect }
 struct QuietboxApp: App {
     @StateObject private var store = Store()
     @StateObject private var tunnel = TunnelManager()
+
+    init() { Shared.setLanguage() }
 
     var body: some Scene {
         WindowGroup {
@@ -89,7 +92,7 @@ private struct RootView: View {
                 StrategiesView().shown(tab == 2)
                 SettingsView(open: open).shown(tab == 3)
             }
-            NavigationBar(items: [("Ana Sayfa", .home), ("DNS", .dns), ("Stratejiler", .tune), ("Ayarlar", .settings)], selection: $tab)
+            NavigationBar(items: [(tr("Ana Sayfa", "Home", "Главная"), .home), ("DNS", .dns), (tr("Stratejiler", "Strategies", "Стратегии"), .tune), (tr("Ayarlar", "Settings", "Настройки"), .settings)], selection: $tab)
         }
     }
 

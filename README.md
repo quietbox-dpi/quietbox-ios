@@ -1,6 +1,6 @@
 # quietbox-ios
 
-quietbox for iPhone: a SwiftUI app over [quietbox-core](https://github.com/quietbox-dpi/quietbox-core), built with Xcode on a Mac or with [xtool](https://github.com/xtool-org/xtool) on Linux. The interface is in Turkish.
+quietbox for iPhone: a SwiftUI app over [quietbox-core](https://github.com/quietbox-dpi/quietbox-core), built with Xcode on a Mac or with [xtool](https://github.com/xtool-org/xtool) on Linux. The interface is in Turkish, English and Russian: it follows the iOS language, with English for any other, and can be changed in the app's page in iOS Settings.
 
 ## Download
 
@@ -39,13 +39,13 @@ On Linux:
     make run        # build, sign and install on the connected iPhone
     make            # or just xtool/QuietboxApp.ipa, unsigned
 
-The first launch runs the setup (later under **Ayarlar** → **Kurulum**) and then starts the proxy. It listens on `127.0.0.1:6767` (SOCKS5 and HTTP CONNECT). iOS does not send anything there by itself:
+The first launch runs the setup (later under **Settings** → **Setup**) and then starts the proxy. It listens on `127.0.0.1:6767` (SOCKS5 and HTTP CONNECT). iOS does not send anything there by itself:
 
 - **Wi-Fi**: Settings → Wi-Fi → your network → HTTP Proxy → Manual, `127.0.0.1`, port `6767`. Turn it off again when you stop quietbox. Does not cover mobile data.
-- **Potatso**: on the home screen open **Uygulamaları bağla** and tap **Potatso YAML'ını kopyala**, then paste it in Potatso under … → Import via Link/File. It is a Clash configuration that sends everything, UDP included, to quietbox. The VPN does not send quietbox's own connections back to it, because they are tied to Wi-Fi or mobile data. Keep Kill Switch ("include all networks") off, as it captures them anyway and they loop. The UDP relay is on `::1`, because Potatso cannot send to one on `127.0.0.1`; this does not need a network with IPv6.
+- **Potatso**: on the home screen open **Connect apps** and tap **Copy the Potatso YAML**, then paste it in Potatso under … → Import via Link/File. It is a Clash configuration that sends everything, UDP included, to quietbox. The VPN does not send quietbox's own connections back to it, because they are tied to Wi-Fi or mobile data. Keep Kill Switch ("include all networks") off, as it captures them anyway and they loop. The UDP relay is on `::1`, because Potatso cannot send to one on `127.0.0.1`; this does not need a network with IPv6.
 - **Other apps** with SOCKS5 or HTTP CONNECT: `127.0.0.1:6767`. For UDP the app has to accept an IPv6 address in the SOCKS5 reply.
 
-iOS suspends background apps, so the app plays silence to keep running. **Ayarlar** can switch that to location updates, which leave the audio alone but use more battery; the location itself is never read. Swiping the app away stops the proxy.
+iOS suspends background apps, so the app plays silence to keep running. **Settings** can switch that to location updates, which leave the audio alone but use more battery; the location itself is never read. Swiping the app away stops the proxy.
 
 ## Paid Apple Developer account: system tunnel
 

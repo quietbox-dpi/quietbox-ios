@@ -1,0 +1,2 @@
+NSLocationWhenInUseUsageDescription = "Yerel proxy'nin arka planda açık kalması için kullanılır. Konumunuz kaydedilmez ve hiçbir yere gönderilmez.";
+NSLocationAlwaysAndWhenInUseUsageDescription = "Yerel proxy'nin arka planda açık kalması için kullanılır. Konumunuz kaydedilmez ve hiçbir yere gönderilmez.";

@@ -121,7 +121,7 @@ final class TunnelManager: ObservableObject {
                 return try await startTunnel(id)
             } catch {
                 mode = .proxy
-                message = "Sistem tüneli başlatılamadı, yerel proxy kullanılıyor: \(error.localizedDescription)"
+                message = tr("Sistem tüneli başlatılamadı, yerel proxy kullanılıyor: \(error.localizedDescription)", "Could not start the system tunnel, using the local proxy: \(error.localizedDescription)", "Не удалось запустить системный туннель, используется локальный прокси: \(error.localizedDescription)")
             }
         }
         Shared.raiseFileLimit()

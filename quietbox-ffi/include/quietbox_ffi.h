@@ -2,7 +2,7 @@
  *
  * Returned `char *` are owned by the caller: release them with qb_string_free.
  * "JSON" results are {"ok": ...} or {"error": "..."}. "Error" results are NULL on success,
- * otherwise a message in Turkish.
+ * otherwise a message in the language of qb_set_language.
  */
 #include <stdint.h>
 
@@ -10,6 +10,9 @@ typedef void (*qb_status_cb)(void *ctx, int32_t running, const char *message);
 typedef void (*qb_event_cb)(void *ctx, const char *json);
 
 void qb_string_free(char *s);
+
+/* "tr" (the default), "ru", or anything else for English. */
+void qb_set_language(const char *code);
 
 char *qb_config_load(const char *path);                                   /* JSON */
 char *qb_config_save(const char *path, const char *config_json);          /* error */

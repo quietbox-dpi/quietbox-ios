@@ -28,6 +28,9 @@ targetTemplates:
       - path: Support/Fonts
         excludes: ["*.txt"]
         buildPhase: resources
+      - Support/en.lproj
+      - Support/ru.lproj
+      - Support/tr.lproj
     dependencies:
       - target: QuietboxShared
       - sdk: Security.framework

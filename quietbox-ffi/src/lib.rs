@@ -2,7 +2,7 @@
 //! Strings are NUL-terminated and stay valid for the call; a callback may be called until its function (for the proxy,
 //! `qb_proxy_stop`) returns.
 #![allow(clippy::missing_safety_doc)]
-mod turkish;
+mod i18n;
 mod udp;
 
 use blockcheck::{Event, ProxyRunner, Status};
@@ -14,6 +14,7 @@ use core_engine::{
     strategy::Kind,
 };
 use dns_resolver::{BenchResult, Protocol, Server};
+use i18n::tr;
 use serde_json::{Value, json};
 use std::{
     ffi::{CStr, CString, c_char, c_void},
@@ -25,7 +26,7 @@ use std::{
 };
 use tokio::{runtime::Runtime, sync::oneshot};
 
-/// The profile the setup makes; the app shows it as "Otomatik".
+/// The profile the setup makes; the app translates the name.
 const SCAN_PROFILE: &str = "Automatic";
 const DEFAULT_STRATEGY: &str = "--split-pos=2";
 /// The server of the first never answers a ClientHello in two TLS records, which may be all that gets past the DPI.
@@ -73,15 +74,15 @@ fn status(r: Res<()>) -> *mut c_char {
 }
 
 fn load(path: &str) -> Res<Config> {
-    Config::load(Path::new(path)).map_err(|e| format!("Ayarlar okunamadı: {}", turkish::error(e)))
+    Config::load(Path::new(path)).map_err(|e| tr!("Ayarlar okunamadı: {}", "Could not read the settings: {}", "Не удалось прочитать настройки: {}", i18n::error(e)))
 }
 
 fn save(config: &Config, path: &str) -> Res<()> {
-    config.save(Path::new(path)).map_err(|e| format!("Ayarlar kaydedilemedi: {}", turkish::error(e)))
+    config.save(Path::new(path)).map_err(|e| tr!("Ayarlar kaydedilemedi: {}", "Could not save the settings: {}", "Не удалось сохранить настройки: {}", i18n::error(e)))
 }
 
 fn runtime() -> Res<Runtime> {
-    tokio::runtime::Builder::new_multi_thread().worker_threads(2).enable_all().build().map_err(turkish::error)
+    tokio::runtime::Builder::new_multi_thread().worker_threads(2).enable_all().build().map_err(i18n::error)
 }
 
 #[unsafe(no_mangle)]
@@ -89,6 +90,11 @@ pub unsafe extern "C" fn qb_string_free(s: *mut c_char) {
     if !s.is_null() {
         drop(unsafe { CString::from_raw(s) });
     }
+}
+
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn qb_set_language(code: *const c_char) {
+    i18n::set(unsafe { text(code) }.unwrap_or_default());
 }
 
 #[unsafe(no_mangle)]
@@ -102,13 +108,13 @@ pub unsafe extern "C" fn qb_config_save(path: *const c_char, config: *const c_ch
         let (path, json) = unsafe { (text(path)?, text(config)?) };
         let config: Config = serde_json::from_str(json).map_err(|e| {
             let e = e.to_string();
-            turkish::error(e.split(" at line ").next().unwrap_or(&e))
+            i18n::error(e.split(" at line ").next().unwrap_or(&e))
         })?;
         if config.profiles.iter().any(|p| matches!(p.strategy.kind, Kind::Packet(_))) {
-            return Err("iOS'ta --split-pos ve --tlsrec seçeneklerini kullanın.".into());
+            return Err(tr!("iOS'ta --split-pos ve --tlsrec seçeneklerini kullanın.", "On iOS, use the --split-pos and --tlsrec options.", "На iOS используйте параметры --split-pos и --tlsrec."));
         }
         for spec in config.dns_custom.iter().chain([&config.dns_server]) {
-            spec.parse::<Server>().map_err(turkish::error)?;
+            spec.parse::<Server>().map_err(i18n::error)?;
         }
         let _lock = CONFIG.lock().unwrap();
         save(&config, path)
@@ -134,11 +140,11 @@ pub unsafe extern "C" fn qb_toggle(path: *const c_char, category: u32, domain: *
 pub unsafe extern "C" fn qb_add_site(path: *const c_char, site: *const c_char) -> *mut c_char {
     status((|| {
         let (path, site) = unsafe { (text(path)?, text(site)?) };
-        let domain = clean_domain(site).ok_or(format!("'{site}' geçerli bir alan adı değil."))?;
+        let domain = clean_domain(site).ok_or_else(|| tr!("'{site}' geçerli bir alan adı değil.", "'{site}' is not a valid domain.", "'{site}' — недопустимый домен."))?;
         let _lock = CONFIG.lock().unwrap();
         let mut config = load(path)?;
         if !config.add_probe(domain.clone()) {
-            return Err(format!("{domain} zaten listede."));
+            return Err(tr!("{domain} zaten listede.", "{domain} is already in the list.", "{domain} уже есть в списке."));
         }
         save(&config, path)
     })())
@@ -205,12 +211,13 @@ pub unsafe extern "C" fn qb_dns(path: *const c_char, measure: i32) -> *mut c_cha
     })())
 }
 
+/// Codes, which the app translates.
 fn state(s: Status) -> &'static str {
     match s {
-        Status::Ok => "Erişilebilir",
-        _ if s.is_dpi() => "Engelli",
-        Status::DnsFailed => "DNS yanıtı yok",
-        _ => "IP engelli",
+        Status::Ok => "ok",
+        _ if s.is_dpi() => "blocked",
+        Status::DnsFailed => "dns",
+        _ => "ip",
     }
 }
 
@@ -218,15 +225,19 @@ async fn scan(path: &str, emit: &dyn Fn(Value)) -> Res<Value> {
     let config = load(path)?;
     let wanted = config.probe_domains();
     if wanted.is_empty() {
-        return Err("Önce en az bir site açın.".into());
+        return Err(tr!("Önce en az bir site açın.", "Turn on at least one site first.", "Сначала включите хотя бы один сайт."));
     }
     emit(json!({ "type": "dns" }));
     let results = dns_resolver::benchmark(servers(&config), &wanted).await;
     let dns = dns_resolver::recommend(&results)
-        .ok_or("Hiçbir DNS sunucusundan düzgün yanıt alınamadı; internet bağlantınızı kontrol edin.")?
+        .ok_or_else(|| tr!(
+            "Hiçbir DNS sunucusundan düzgün yanıt alınamadı; internet bağlantınızı kontrol edin.",
+            "No DNS server gave a usable answer; check your internet connection.",
+            "Ни один DNS-сервер не дал верного ответа; проверьте подключение к интернету.",
+        ))?
         .spec
         .clone();
-    let server = Arc::new(dns.parse::<Server>().map_err(turkish::error)?);
+    let server = Arc::new(dns.parse::<Server>().map_err(i18n::error)?);
     // tested where the proxy will connect to, reported as the site
     let [site, cdn] = ARKADIUM;
     let on_event = |e| emit(match e {
@@ -240,7 +251,7 @@ async fn scan(path: &str, emit: &dyn Fn(Value)) -> Res<Value> {
         blockcheck::scan(&hosts, server, &candidates, &mut runner, on_event),
         blockcheck::find_udp_ttl(config.udp_ttl, sites::udp_checks(&wanted)),
     );
-    let mut report = report.map_err(turkish::error)?;
+    let mut report = report.map_err(i18n::error)?;
     let tested = report.baseline.iter_mut().map(|b| &mut b.0).chain(report.winner.iter_mut().flat_map(|w| &mut w.1));
     tested.for_each(|h| *h = swap(std::mem::take(h), cdn, site));
 
@@ -273,7 +284,7 @@ pub unsafe extern "C" fn qb_blockcheck(path: *const c_char, callback: Option<Eve
         {
             let mut running = SCAN.lock().unwrap();
             if running.is_some() {
-                return Err("Kurulum zaten çalışıyor.".into());
+                return Err(tr!("Kurulum zaten çalışıyor.", "Setup is already running.", "Настройка уже выполняется."));
             }
             *running = Some(tx);
         }
@@ -286,7 +297,7 @@ pub unsafe extern "C" fn qb_blockcheck(path: *const c_char, callback: Option<Eve
             rt.block_on(async {
                 tokio::select! {
                     r = scan(path, &emit) => r,
-                    _ = rx => Err("Kurulum iptal edildi.".into()),
+                    _ = rx => Err(tr!("Kurulum iptal edildi.", "Setup was cancelled.", "Настройка отменена.")),
                 }
             })
         });
@@ -316,22 +327,22 @@ fn start_proxy(path: &str, port: u16) -> Res<Runtime> {
         Some(p) if matches!(p.strategy.kind, Kind::Stream(_)) => p.clone(),
         _ => Profile { name: String::new(), strategy: DEFAULT_STRATEGY.parse()?, domains: vec![] },
     };
-    let server = Arc::new(config.dns_server.parse::<Server>().map_err(turkish::error)?);
+    let server = Arc::new(config.dns_server.parse::<Server>().map_err(i18n::error)?);
     let dns = server.clone();
     let resolve: proxy::Resolve = Arc::new(move |host| {
         let server = server.clone();
         let host = swap(host, ARKADIUM[0], ARKADIUM[1]);
         Box::pin(async move { server.lookup(&host).await })
     });
-    let listener = TcpListener::bind(("127.0.0.1", port)).map_err(turkish::error)?;
-    listener.set_nonblocking(true).map_err(turkish::error)?;
+    let listener = TcpListener::bind(("127.0.0.1", port)).map_err(i18n::error)?;
+    listener.set_nonblocking(true).map_err(i18n::error)?;
     let rt = runtime()?;
     let listener = {
         let _guard = rt.enter();
-        tokio::net::TcpListener::from_std(listener).map_err(turkish::error)?
+        tokio::net::TcpListener::from_std(listener).map_err(i18n::error)?
     };
-    let inner = rt.block_on(tokio::net::TcpListener::bind(("127.0.0.1", 0))).map_err(turkish::error)?;
-    let addr = inner.local_addr().map_err(turkish::error)?;
+    let inner = rt.block_on(tokio::net::TcpListener::bind(("127.0.0.1", 0))).map_err(i18n::error)?;
+    let addr = inner.local_addr().map_err(i18n::error)?;
     rt.spawn(proxy::serve(inner, Arc::new(profile), resolve, true));
     rt.spawn(udp::serve(listener, addr, dns, config.udp_ttl));
     Ok(rt)
@@ -374,7 +385,7 @@ pub extern "C" fn qb_proxy_stop() {
 #[unsafe(no_mangle)]
 pub extern "C" fn qb_proxy_log() -> *mut c_char {
     let interface = net::interface().map_or("-".into(), |i| i.0);
-    give(turkish::error([vec![interface], udp::recent(), proxy::recent()].concat().join("\n")))
+    give(i18n::error([vec![interface], udp::recent(), proxy::recent()].concat().join("\n")))
 }
 
 #[cfg(test)]

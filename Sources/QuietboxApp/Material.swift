@@ -1,3 +1,4 @@
+import QuietboxShared
 import SwiftUI
 import UIKit
 import UIKit.UIGestureRecognizerSubclass
@@ -211,7 +212,7 @@ struct CopyButton: View {
     @State private var copied = false
 
     var body: some View {
-        MaterialButton(title: copied ? "Kopyalandı" : title, icon: copied ? .check : .copy, kind: kind) {
+        MaterialButton(title: copied ? tr("Kopyalandı", "Copied", "Скопировано") : title, icon: copied ? .check : .copy, kind: kind) {
             UIPasteboard.general.string = text
             copied = true
         }
@@ -429,7 +430,7 @@ struct ExpandingTile<Content: View>: View {
             } trailing: {
                 ExpandArrow(expanded: expanded)
             }
-            .accessibilityValue(expanded ? "Açık" : "Kapalı")
+            .accessibilityValue(expanded ? tr("Açık", "Open", "Открыто") : tr("Kapalı", "Closed", "Закрыто"))
             if expanded {
                 VStack(alignment: .leading, spacing: 12) { content() }
                     .padding(.horizontal, 16)
@@ -508,7 +509,7 @@ struct OutlinedField: View {
 struct EntryRow: View {
     let label: String
     let placeholder: String
-    var button = "Ekle"
+    var button = tr("Ekle", "Add", "Добавить")
     var surface: Color?
     var valid: (String) -> Bool = { !$0.isEmpty }
     let submit: (String) -> Bool
@@ -552,8 +553,8 @@ struct LinearProgress: View {
         .clipped()
         .animation(Motion.spatial, value: value)
         .accessibilityElement()
-        .accessibilityLabel("İlerleme")
-        .accessibilityValue("%\(Int(value * 100))")
+        .accessibilityLabel(tr("İlerleme", "Progress", "Ход выполнения"))
+        .accessibilityValue(tr("%\(Int(value * 100))", "\(Int(value * 100))%", "\(Int(value * 100)) %"))
     }
 }
 
@@ -589,11 +590,11 @@ struct Snackbar: View {
                 .padding(.vertical, 14)
             if let undo = notice.undo {
                 Button(action: undo) {
-                    Text("Geri al").font(.labelLarge).foregroundColor(palette.primaryContainer).padding(12)
+                    Text(tr("Geri al", "Undo", "Отменить")).font(.labelLarge).foregroundColor(palette.primaryContainer).padding(12)
                 }
                 .buttonStyle(PressStyle(ink: palette.surface, shape: Capsule(style: .circular)))
             }
-            IconButton(symbol: .close, label: "Kapat", ink: palette.surface, action: dismiss)
+            IconButton(symbol: .close, label: tr("Kapat", "Close", "Закрыть"), ink: palette.surface, action: dismiss)
         }
         .padding(.leading, 16)
         .background(palette.onSurface, in: RoundedRectangle(cornerRadius: Metrics.innerRadius, style: .circular))

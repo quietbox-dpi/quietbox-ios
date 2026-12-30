@@ -1,0 +1,2 @@
+NSLocationWhenInUseUsageDescription = "Used to keep the local proxy running in the background. Your location is not stored and not sent anywhere.";
+NSLocationAlwaysAndWhenInUseUsageDescription = "Used to keep the local proxy running in the background. Your location is not stored and not sent anywhere.";

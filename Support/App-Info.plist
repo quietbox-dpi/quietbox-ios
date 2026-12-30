@@ -5,7 +5,13 @@
 	<key>CFBundleDisplayName</key>
 	<string>quietbox</string>
 	<key>CFBundleDevelopmentRegion</key>
-	<string>tr</string>
+	<string>en</string>
+	<key>CFBundleLocalizations</key>
+	<array>
+		<string>en</string>
+		<string>ru</string>
+		<string>tr</string>
+	</array>
 	<key>UIAppFonts</key>
 	<array>
 		<string>Roboto-Regular.ttf</string>
@@ -20,8 +26,8 @@
 		<string>location</string>
 	</array>
 	<key>NSLocationWhenInUseUsageDescription</key>
-	<string>Yerel proxy'nin arka planda açık kalması için kullanılır. Konumunuz kaydedilmez ve hiçbir yere gönderilmez.</string>
+	<string>Used to keep the local proxy running in the background. Your location is not stored and not sent anywhere.</string>
 	<key>NSLocationAlwaysAndWhenInUseUsageDescription</key>
-	<string>Yerel proxy'nin arka planda açık kalması için kullanılır. Konumunuz kaydedilmez ve hiçbir yere gönderilmez.</string>
+	<string>Used to keep the local proxy running in the background. Your location is not stored and not sent anywhere.</string>
 </dict>
 </plist>
