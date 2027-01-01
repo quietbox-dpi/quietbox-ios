@@ -6,12 +6,41 @@ quietbox for iPhone: a SwiftUI app over [quietbox-core](https://github.com/quiet
 
 ## Download
 
-CI builds two unsigned `.ipa` files. Sign them yourself before installing, for example with AltStore or Sideloadly. They are on the [releases page](https://github.com/quietbox-dpi/quietbox-ios/releases) once there is a release, and under each run of the [CI workflow](https://github.com/quietbox-dpi/quietbox-ios/actions/workflows/ci.yml) (needs a GitHub login):
+CI builds two unsigned `.ipa` files. Sign them yourself before installing, for example with [AltStore](https://altstore.io) or [SideStore](https://sidestore.io). They are on the [releases page](https://github.com/quietbox-dpi/quietbox-ios/releases) once there is a release, and under each run of the [CI workflow](https://github.com/quietbox-dpi/quietbox-ios/actions/workflows/ci.yml) (needs a GitHub login):
 
 - `quietbox-local-proxy.ipa`: works with a free Apple ID.
 - `quietbox-paid.ipa`: has the system tunnel, needs a paid Apple Developer account.
 
 To build only one, use **Run workflow** there and pick it. Pushing a tag like `v1.0.0` makes a release with both.
+
+## Potatso
+
+With a free Apple account, quietbox needs the free [Potatso](https://apps.apple.com/app/id1239860606) app. Potatso sends the traffic of all your apps to quietbox, on Wi-Fi and on mobile data. You only set it up once. With the paid build you can skip this, as it has its own tunnel.
+
+**Install both apps**
+
+1. Install AltStore or SideStore on your iPhone by following the guide on its site.
+2. Download `quietbox-local-proxy.ipa`. In AltStore or SideStore, open **My Apps**, tap **+** and pick the file.
+3. Install Potatso from the App Store.
+
+**Connect them**
+
+4. Open quietbox and let the setup finish. It turns quietbox on and opens **Connect apps**. You can also open that page from the home screen later.
+5. Tap **Copy the Potatso YAML**.
+6. In Potatso, open **Home › … › Import via Link/File**.
+7. Paste into the link field, continue and import it.
+8. Set the outbound mode to **Rule**.
+9. Make sure **Kill Switch** is off in Potatso. If it is on, the connection loops and the internet stops working.
+10. Turn Potatso on. The first time, iOS asks to add a VPN configuration, so allow it.
+
+Now open a site that was blocked.
+
+**From then on**
+
+- To turn it on, start quietbox first, then Potatso. To turn it off, stop Potatso first.
+- If nothing loads, check that quietbox is still on. Swiping it away in the app switcher stops it, and Potatso then has nowhere to send the traffic.
+- If you change the port in quietbox, copy the YAML and import it again.
+- Apps signed with a free Apple account stop opening after 7 days. Refresh quietbox in AltStore or SideStore before then.
 
 ## Control Center
 
@@ -47,11 +76,9 @@ On Linux:
     make run        # build, sign and install on the connected iPhone
     make            # or just xtool/QuietboxApp.ipa, unsigned
 
-The first launch runs the setup (later under **Settings** → **Setup**) and then starts the proxy. It listens on `127.0.0.1:6767` (SOCKS5 and HTTP CONNECT). iOS does not send anything there by itself:
+The first launch runs the setup (later under **Settings** → **Setup**) and then starts the proxy. It listens on `127.0.0.1:6767` (SOCKS5 and HTTP CONNECT). iOS does not send anything there by itself, [Potatso](#potatso) does.
 
-- **Wi-Fi**: Settings → Wi-Fi → your network → HTTP Proxy → Manual, `127.0.0.1`, port `6767`. Turn it off again when you stop quietbox. Does not cover mobile data.
-- **Potatso**: on the home screen open **Connect apps** and tap **Copy the Potatso YAML**, then paste it in Potatso under … → Import via Link/File. It is a Clash configuration that sends everything, UDP included, to quietbox. The VPN does not send quietbox's own connections back to it, because they are tied to Wi-Fi or mobile data. Keep Kill Switch ("include all networks") off, as it captures them anyway and they loop. The UDP relay is on `::1`, because Potatso cannot send to one on `127.0.0.1`; this does not need a network with IPv6.
-- **Other apps** with SOCKS5 or HTTP CONNECT: `127.0.0.1:6767`. For UDP the app has to accept an IPv6 address in the SOCKS5 reply.
+The YAML is a Clash configuration that sends everything, UDP included, to quietbox. The VPN does not send quietbox's own connections back to it, because they are tied to Wi-Fi or mobile data. Kill Switch ("include all networks") captures them anyway, so they loop. The UDP relay is on `::1`, because Potatso cannot send to one on `127.0.0.1`; this does not need a network with IPv6.
 
 iOS suspends background apps, so the app plays silence to keep running. **Settings** can switch that to location updates, which leave the audio alone but use more battery; the location itself is never read. Swiping the app away stops the proxy.
 

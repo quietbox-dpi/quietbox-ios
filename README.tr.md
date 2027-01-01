@@ -6,12 +6,41 @@ iPhone için quietbox: [quietbox-core](https://github.com/quietbox-dpi/quietbox-
 
 ## İndirme
 
-CI iki imzasız `.ipa` dosyası derler. Kurmadan önce bunları kendiniz imzalayın, örneğin AltStore veya Sideloadly ile. Bir sürüm yayımlandığında [sürümler sayfasında](https://github.com/quietbox-dpi/quietbox-ios/releases), ayrıca [CI iş akışının](https://github.com/quietbox-dpi/quietbox-ios/actions/workflows/ci.yml) her çalışmasının altında bulunurlar (GitHub girişi gerekir):
+CI iki imzasız `.ipa` dosyası derler. Kurmadan önce bunları kendiniz imzalayın, örneğin [AltStore](https://altstore.io) veya [SideStore](https://sidestore.io) ile. Bir sürüm yayımlandığında [sürümler sayfasında](https://github.com/quietbox-dpi/quietbox-ios/releases), ayrıca [CI iş akışının](https://github.com/quietbox-dpi/quietbox-ios/actions/workflows/ci.yml) her çalışmasının altında bulunurlar (GitHub girişi gerekir):
 
 - `quietbox-local-proxy.ipa`: ücretsiz bir Apple Kimliği ile çalışır.
 - `quietbox-paid.ipa`: sistem tünelini içerir, ücretli bir Apple Developer hesabı gerektirir.
 
 Yalnızca birini derlemek için orada **Run workflow**'u kullanıp seçin. `v1.0.0` gibi bir etiket göndermek ikisini de içeren bir sürüm oluşturur.
+
+## Potatso
+
+Ücretsiz Apple hesabıyla quietbox'ın yanında ücretsiz [Potatso](https://apps.apple.com/app/id1239860606) uygulaması gerekir. Potatso, bütün uygulamalarınızın trafiğini hem Wi-Fi'de hem mobil veride quietbox'a gönderir. Bunu bir kez ayarlamanız yeterli. Ücretli derlemenin kendi tüneli olduğu için orada bu bölümü atlayabilirsiniz.
+
+**İki uygulamayı da kurun**
+
+1. Sitesindeki kılavuzu izleyerek iPhone'unuza AltStore veya SideStore kurun.
+2. `quietbox-local-proxy.ipa` dosyasını indirin. AltStore veya SideStore'da **My Apps**'i açın, **+**'ya dokunup dosyayı seçin.
+3. App Store'dan Potatso'yu kurun.
+
+**Birbirine bağlayın**
+
+4. quietbox'ı açıp kurulumun bitmesini bekleyin. Kurulum quietbox'ı açar ve **Uygulamaları bağla** sayfasını gösterir. Bu sayfaya sonra ana sayfadan da ulaşabilirsiniz.
+5. **Potatso YAML'ını kopyala**'ya dokunun.
+6. Potatso'da **Ana Sayfa › … › Bağlantı/Dosya ile İçe Aktar**'ı açın.
+7. Metni Bağlantı alanına yapıştırıp **Devam**'a dokunun ve içe aktarın.
+8. Çıkış Modu'nu **Kural** yapın.
+9. Potatso'da **Kill Switch**'in kapalı olduğundan emin olun. Açıksa bağlantı döngüye girer ve internet kesilir.
+10. Potatso'yu açın. iOS ilk seferde VPN yapılandırması eklemek için izin ister, izin verin.
+
+Şimdi engelli bir siteyi açmayı deneyin.
+
+**Sonrasında**
+
+- Açarken önce quietbox'ı, sonra Potatso'yu başlatın. Kapatırken önce Potatso'yu durdurun.
+- Hiçbir şey açılmıyorsa quietbox'ın hâlâ açık olduğuna bakın. Uygulama değiştiricide kaydırıp kapatırsanız durur ve Potatso'nun trafiği göndereceği bir yer kalmaz.
+- quietbox'ta portu değiştirirseniz YAML'ı yeniden kopyalayıp içe aktarın.
+- Ücretsiz Apple hesabıyla imzalanan uygulamalar 7 gün sonra açılmaz olur. Süre dolmadan quietbox'ı AltStore veya SideStore'da yenileyin.
 
 ## Denetim Merkezi
 
@@ -47,11 +76,9 @@ Linux'ta:
     make run        # derler, imzalar ve bağlı iPhone'a kurar
     make            # ya da yalnızca imzasız xtool/QuietboxApp.ipa
 
-İlk açılış kurulumu çalıştırır (sonra **Ayarlar** → **Kurulum** altında) ve ardından proxy'yi başlatır. `127.0.0.1:6767` üzerinde dinler (SOCKS5 ve HTTP CONNECT). iOS oraya kendiliğinden bir şey göndermez:
+İlk açılış kurulumu çalıştırır (sonra **Ayarlar** → **Kurulum** altında) ve ardından proxy'yi başlatır. `127.0.0.1:6767` üzerinde dinler (SOCKS5 ve HTTP CONNECT). iOS oraya kendiliğinden bir şey göndermez, bunu [Potatso](#potatso) yapar.
 
-- **Wi-Fi**: Ayarlar → Wi-Fi → ağınız → HTTP Proxy → Elle, `127.0.0.1`, port `6767`. quietbox'ı durdurduğunuzda bunu yeniden kapatın. Mobil veriyi kapsamaz.
-- **Potatso**: ana sayfada **Uygulamaları bağla**'yı açıp **Potatso YAML'ını kopyala**'ya dokunun, sonra Potatso'da … → Bağlantı/Dosya ile İçe Aktar altına yapıştırın. Bu, UDP dahil her şeyi quietbox'a gönderen bir Clash yapılandırmasıdır. quietbox'ın kendi bağlantıları Wi-Fi'ye veya mobil veriye bağlı olduğundan VPN onları geri göndermez. Kill Switch'i ("include all networks") kapalı tutun; açıkken onları yine de yakalar ve döngü oluşur. Potatso `127.0.0.1` üzerindeki bir aktarıcıya gönderemediği için UDP aktarıcısı `::1` üzerindedir; bunun için IPv6'lı bir ağ gerekmez.
-- SOCKS5 veya HTTP CONNECT destekleyen **diğer uygulamalar**: `127.0.0.1:6767`. UDP için uygulamanın SOCKS5 yanıtında IPv6 adresi kabul etmesi gerekir.
+YAML, UDP dahil her şeyi quietbox'a gönderen bir Clash yapılandırmasıdır. quietbox'ın kendi bağlantıları Wi-Fi'ye veya mobil veriye bağlı olduğundan VPN onları geri göndermez. Kill Switch ("include all networks") açıkken onları yine de yakalar ve döngü oluşur. Potatso `127.0.0.1` üzerindeki bir aktarıcıya gönderemediği için UDP aktarıcısı `::1` üzerindedir; bunun için IPv6'lı bir ağ gerekmez.
 
 iOS arka plandaki uygulamaları askıya alır; bu yüzden uygulama çalışmayı sürdürmek için sessizlik çalar. **Ayarlar** bunu konum güncellemelerine çevirebilir; bunlar sese dokunmaz ama daha çok pil harcar, konumun kendisi hiç okunmaz. Uygulamayı kaydırıp kapatmak proxy'yi durdurur.
 
