@@ -8,4 +8,6 @@
 - The look is Material 3 Expressive, as in quietbox-android: use the components in `Material.swift`, the fonts and springs in `Theme.swift` and the entrances and shapes in `Motion.swift`, not SF Symbols or system controls. Anything that runs on a timeline stops when `\.animated` is false.
 - UI text is in Turkish, English and Russian: `tr("Turkish", "English", "Russian")` in Swift, `tr!` in `quietbox-ffi/src/i18n.rs` in Rust, and `Support/*.lproj` for the permission texts. Technical terms and strategy and app names stay as they are. The stored profile name is `Automatic`, shown translated.
 - Keep the tunnel extension small: iOS kills it over its memory limit.
+- Pushing a tag such as `v0.4-testing` makes a release, and the app takes its version from it.
+- Then fill in the release notes, which start with empty headings. The website and the "new version" window in the apps read them once they have items in Turkish and English, in [this form](https://github.com/quietbox-dpi/quietbox-dpi.github.io/blob/main/AGENTS.md#release-notes): `- **Setup is faster:** any explanation`, with a bold title that makes sense alone. Nothing has to be changed on the website.
 - Conventional Commits.

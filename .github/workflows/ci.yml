@@ -105,7 +105,26 @@ jobs:
           path: ipa
           merge-multiple: true
       - run: |
-          args=(--repo "$GITHUB_REPOSITORY" --verify-tag --generate-notes)
+          cat > notes.md <<'END'
+          <!-- The website and the apps read this. Write items such as "- **Setup is faster:** any explanation".
+          The apps show only the bold titles, so each has to make sense alone.
+          Nobody hears about this release before there are items in Turkish and English. -->
+          ## Yenilikler
+
+
+          ---
+
+          ## What's new
+
+
+          ---
+
+          ## Что нового
+
+
+          ---
+          END
+          args=(--repo "$GITHUB_REPOSITORY" --verify-tag --generate-notes --notes-file notes.md)
           if [[ "$GITHUB_REF_NAME" == *-* ]]; then
             args+=(--prerelease)
           fi
