@@ -28,12 +28,14 @@ final class PacketTunnelProvider: NEPacketTunnelProvider {
         settings.dnsSettings = Self.dns(path)
         setTunnelNetworkSettings(settings) { error in
             if error != nil { qb_proxy_stop() }
+            Shared.isRunning = error == nil
             completionHandler(error)
         }
     }
 
     override func stopTunnel(with reason: NEProviderStopReason, completionHandler: @escaping () -> Void) {
         qb_proxy_stop()
+        Shared.isRunning = false
         completionHandler()
     }
 

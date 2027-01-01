@@ -1,4 +1,4 @@
-# Free Apple ID: no extension, no entitlements. Paid builds use xtool.paid.yml (`make ipa PAID=1`).
+# Free Apple ID: no tunnel, no entitlements. Paid builds use xtool.paid.yml (`make ipa PAID=1`).
 version: 1
 bundleID: org.quietbox.ios
 product: QuietboxApp
@@ -12,3 +12,10 @@ resources:
   - Support/en.lproj
   - Support/ru.lproj
   - Support/tr.lproj
+  # written by hand, as only Xcode can generate it; see Sources/QuietboxApp/ToggleIntent.swift
+  - Support/AppIntents/QuietboxApp/Metadata.appintents
+extensions:
+  - product: QuietboxControl
+    infoPath: Support/Control-Info.plist
+    resources:
+      - Support/AppIntents/QuietboxControl/Metadata.appintents

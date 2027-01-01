@@ -68,12 +68,17 @@ jobs:
         if: inputs.variant != 'paid'
       - run: make ipa PAID=1 && mv xtool/QuietboxApp.ipa out/quietbox-paid.ipa
         if: inputs.variant != 'local-proxy'
-      - name: Check that only the paid .ipa has the tunnel
+      - name: Check that only the paid .ipa has the tunnel, and both the Control Center item
         run: |
           for ipa in out/*.ipa; do
             unzip -l "$ipa"
             count=$(unzip -l "$ipa" | grep -c 'PlugIns/QuietboxTunnel.appex/QuietboxTunnel$' || true)
             [ "$count" = "$([ "$ipa" = out/quietbox-paid.ipa ] && echo 1 || echo 0)" ]
+            [ "$(unzip -l "$ipa" | grep -c 'Metadata.appintents/extract.actionsdata$')" = 2 ]
+            # iOS looks the intent up by name, so nothing else notices if the linker drops it
+            for binary in QuietboxApp PlugIns/QuietboxControl.appex/QuietboxControl; do
+              [ "$(unzip -p "$ipa" "Payload/QuietboxApp.app/$binary" | grep -ac 'ToggleIntentVMn')" != 0 ]
+            done
           done
       - uses: actions/upload-artifact@v7
         if: inputs.variant != 'paid'

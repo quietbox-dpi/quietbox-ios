@@ -4,6 +4,8 @@ import Network
 import NetworkExtension
 import QuietboxFFI
 import QuietboxShared
+import UIKit
+import WidgetKit
 
 /// What keeps the local proxy running in the background.
 enum KeepAliveMethod: String, CaseIterable { case audio, location }
@@ -13,8 +15,16 @@ enum KeepAliveMethod: String, CaseIterable { case audio, location }
 final class TunnelManager: ObservableObject {
     enum Mode { case tunnel, proxy }
 
+    static let shared = TunnelManager()
+
     @Published private(set) var mode: Mode
-    @Published private(set) var running = false
+    @Published private(set) var running = false {
+        didSet {
+            // the tunnel extension says it itself, as it also runs without the app
+            if mode == .proxy { Shared.isRunning = running }
+            if #available(iOS 18, *) { ControlCenter.shared.reloadControls(ofKind: Shared.controlKind) }
+        }
+    }
     @Published private(set) var message: String?
     @Published var port: UInt16 {
         didSet { UserDefaults.standard.set(Int(port), forKey: "port") }
@@ -26,8 +36,7 @@ final class TunnelManager: ObservableObject {
             UserDefaults.standard.set(keepAliveMethod.rawValue, forKey: "keepAlive")
             if keepAliveMethod == .location { locationDenied = false }
             if running && mode == .proxy {
-                keepAlive(oldValue, on: false)
-                keepAlive(keepAliveMethod, on: true)
+                keepAwake(by: keepAliveMethod)
             } else if keepAliveMethod == .location {
                 location.authorize()
             }
@@ -36,6 +45,7 @@ final class TunnelManager: ObservableObject {
     @Published private(set) var locationDenied = false
 
     private var manager: NETunnelProviderManager?
+    private var awakeBy: KeepAliveMethod?
     private let audio = SilentAudio()
     private let location = BackgroundLocation()
     private let network = NWPathMonitor()
@@ -63,6 +73,12 @@ final class TunnelManager: ObservableObject {
                 self.locationDenied = true
             }
         }
+        NotificationCenter.default.addObserver(forName: UIApplication.didBecomeActiveNotification, object: nil, queue: .main) { [weak self] _ in
+            Task { @MainActor in
+                guard let self, self.awakeBy != nil, self.awakeBy != self.keepAliveMethod else { return }
+                self.keepAwake(by: self.keepAliveMethod)
+            }
+        }
         network.pathUpdateHandler = { [weak self] _ in
             Task { @MainActor in
                 await self?.updateInterface()
@@ -77,10 +93,26 @@ final class TunnelManager: ObservableObject {
                 guard let status = (n.object as? NEVPNConnection)?.status else { return }
                 Task { @MainActor in self?.running = status == .connected }
             }
-            Task {
-                manager = try? await NETunnelProviderManager.loadAllFromPreferences().first
-                running = manager?.connection.status == .connected
-            }
+            Task { await loadManager() }
+        }
+    }
+
+    private func loadManager() async {
+        manager = try? await NETunnelProviderManager.loadAllFromPreferences().first
+        running = manager?.connection.status == .connected
+    }
+
+    /// For the Control Center item. Returns once the item can read the new state.
+    func set(_ on: Bool) async throws {
+        if mode == .tunnel { await loadManager() }
+        // the setup and the VPN permission need the app on the screen
+        guard UserDefaults.standard.bool(forKey: "hasCompletedOnboarding"), mode == .proxy || manager != nil else {
+            throw NotSetUp()
+        }
+        guard Shared.isRunning != on else { return }
+        if on { await start() } else { stop() }
+        for _ in 0..<100 where Shared.isRunning != on && message == nil {
+            try await Task.sleep(nanoseconds: 100_000_000)
         }
     }
 
@@ -130,7 +162,9 @@ final class TunnelManager: ObservableObject {
             running = false
         } else {
             running = true
-            keepAlive(keepAliveMethod, on: true)
+            // Location updates cannot begin in the background, where the Control Center item starts the app:
+            // play audio until it is opened.
+            keepAwake(by: UIApplication.shared.applicationState == .background ? awakeBy ?? .audio : keepAliveMethod)
         }
     }
 
@@ -139,9 +173,15 @@ final class TunnelManager: ObservableObject {
             manager?.connection.stopVPNTunnel()
         } else {
             qb_proxy_stop()
-            keepAlive(keepAliveMethod, on: false)
+            keepAwake(by: nil)
             running = false
         }
+    }
+
+    private func keepAwake(by method: KeepAliveMethod?) {
+        if let old = awakeBy, old != method { keepAlive(old, on: false) }
+        awakeBy = method
+        if let method { keepAlive(method, on: true) }
     }
 
     private func keepAlive(_ method: KeepAliveMethod, on: Bool) {
@@ -177,6 +217,10 @@ final class TunnelManager: ObservableObject {
         manager = m
         try m.connection.startVPNTunnel()
     }
+}
+
+private struct NotSetUp: LocalizedError {
+    var errorDescription: String? { tr("Önce quietbox'ı açıp başlatın", "Open quietbox and start it there first", "Сначала откройте quietbox и запустите его там") }
 }
 
 /// iOS suspends a background app, and the proxy with it, unless it is playing audio. So play silence.

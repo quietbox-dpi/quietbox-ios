@@ -1,4 +1,5 @@
 import Foundation
+import notify
 import QuietboxFFI
 
 /// Takes ownership of a string returned by the FFI. NULL gives nil.
@@ -22,6 +23,28 @@ public enum Shared {
 
     /// For the messages of the FFI. Call it before anything else there.
     public static func setLanguage() { qb_set_language(language) }
+
+    public static let controlKind = "org.quietbox.ios.control"
+
+    private static let runningName = "org.quietbox.ios.running"
+    private static let runningToken: Int32 = {
+        var token: Int32 = 0
+        notify_register_check(runningName, &token)
+        return token
+    }()
+
+    /// Set by the process that runs the proxy, read by the Control Center item. A Darwin notification's state
+    /// needs no App Group, and is gone with that process.
+    public static var isRunning: Bool {
+        get {
+            var token: Int32 = 0, state: UInt64 = 0
+            guard notify_register_check(runningName, &token) == NOTIFY_STATUS_OK else { return false }
+            defer { notify_cancel(token) }
+            notify_get_state(token, &state)
+            return state != 0
+        }
+        set { notify_set_state(runningToken, newValue ? 1 : 0) }
+    }
 
     public static let defaultPort: UInt16 = 6767
 

@@ -7,7 +7,7 @@ enum Page { case setup, connect }
 @main
 struct QuietboxApp: App {
     @StateObject private var store = Store()
-    @StateObject private var tunnel = TunnelManager()
+    @StateObject private var tunnel = TunnelManager.shared
 
     init() { Shared.setLanguage() }
 

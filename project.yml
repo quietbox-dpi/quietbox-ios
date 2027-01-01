@@ -1,5 +1,6 @@
 # Xcode project for Macs: `xcodegen` writes Quietbox.xcodeproj, which is not committed.
-# Quietbox is the free build, QuietboxPaid the one with the tunnel extension.
+# Quietbox is the free build, QuietboxPaid the one with the tunnel extension. Both have the Control Center item.
+# Xcode generates the App Intents metadata itself, so Support/AppIntents is only for xtool.
 name: Quietbox
 options:
   deploymentTarget:
@@ -33,6 +34,7 @@ targetTemplates:
       - Support/tr.lproj
     dependencies:
       - target: QuietboxShared
+      - target: QuietboxControl
       - sdk: Security.framework
     settings:
       PRODUCT_BUNDLE_IDENTIFIER: $(QB_BUNDLE_ID)
@@ -66,6 +68,17 @@ targets:
       PRODUCT_BUNDLE_IDENTIFIER: $(QB_BUNDLE_ID).QuietboxTunnel
       INFOPLIST_FILE: Support/Tunnel-Info.plist
       CODE_SIGN_ENTITLEMENTS: Support/Paid.entitlements
+      OTHER_LDFLAGS: $(SRCROOT)/Sources/QuietboxFFI/lib/libquietbox_ffi.a
+  QuietboxControl:
+    type: app-extension
+    platform: iOS
+    sources: Sources/QuietboxControl
+    dependencies:
+      - target: QuietboxShared
+      - sdk: Security.framework
+    settings:
+      PRODUCT_BUNDLE_IDENTIFIER: $(QB_BUNDLE_ID).QuietboxControl
+      INFOPLIST_FILE: Support/Control-Info.plist
       OTHER_LDFLAGS: $(SRCROOT)/Sources/QuietboxFFI/lib/libquietbox_ffi.a
   QuietboxShared:
     type: library.static

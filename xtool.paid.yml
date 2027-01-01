@@ -11,8 +11,13 @@ resources:
   - Support/en.lproj
   - Support/ru.lproj
   - Support/tr.lproj
+  - Support/AppIntents/QuietboxApp/Metadata.appintents
 entitlementsPath: Support/Paid.entitlements
 extensions:
+  - product: QuietboxControl
+    infoPath: Support/Control-Info.plist
+    resources:
+      - Support/AppIntents/QuietboxControl/Metadata.appintents
   - product: QuietboxTunnel
     infoPath: Support/Tunnel-Info.plist
     entitlementsPath: Support/Paid.entitlements

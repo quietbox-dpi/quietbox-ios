@@ -22,6 +22,7 @@ ipa:
 ifdef PAID
 	# ad hoc, with no certificate: it only records which entitlements to sign with
 	codesign -f -s - --entitlements Support/Paid.entitlements build/Payload/$(SCHEME).app/PlugIns/QuietboxTunnel.appex
+	codesign -f -s - build/Payload/$(SCHEME).app/PlugIns/QuietboxControl.appex
 	codesign -f -s - --entitlements Support/Paid.entitlements build/Payload/$(SCHEME).app
 endif
 	cd build && zip -qry $(IPA) Payload

@@ -13,6 +13,12 @@ CI iki imzasız `.ipa` dosyası derler. Kurmadan önce bunları kendiniz imzalay
 
 Yalnızca birini derlemek için orada **Run workflow**'u kullanıp seçin. `v1.0.0` gibi bir etiket göndermek ikisini de içeren bir sürüm oluşturur.
 
+## Denetim Merkezi
+
+iOS 18 ve sonrasında iki derlemede de proxy'yi ya da tüneli açıp kapatan bir Denetim Merkezi öğesi vardır. quietbox'ı açın, kurulumu bitirip bir kez başlatın; sonra Denetim Merkezi'ni düzenleyin, **Denetim Ekle**'ye dokunup quietbox'ı arayın. Öğe, kendi App ID'si olan bir uygulama uzantısıdır; imzalama aracınıza uzantıları korumasını söyleyin.
+
+Yerel proxy'de öğe uygulamayı arka planda başlatır. **Ayarlar**'da konum güncellemeleri seçili olsa bile uygulama, siz onu açana kadar sessizlik çalar. Tüneli iOS Ayarları'ndan açıp kapatırsanız öğe bir süre eski durumu gösterebilir.
+
 ## Mac'te derleme
 
 Xcode 26 veya sonrası (iPhone Duo'nun tam ekranı için 27.1), [Rust](https://rustup.rs) ve [XcodeGen](https://github.com/yonaskolb/XcodeGen) gerekir:
@@ -22,7 +28,7 @@ Xcode 26 veya sonrası (iPhone Duo'nun tam ekranı için 27.1), [Rust](https://r
     xcodegen
     open Quietbox.xcodeproj
 
-Şemayı seçin: `Quietbox` ücretsiz derleme, `QuietboxPaid` tünelli olandır. Simülatör Apple silicon bir Mac ister, imza istemez. iPhone için `project.yml` içindeki `QB_BUNDLE_ID`'yi kendi kimliğinizle değiştirin, `xcodegen`'i yeniden çalıştırın ve Signing & Capabilities altında ekibinizi seçin. `QuietboxPaid` için ekibi `QuietboxTunnel`'da da seçin ve `Support/Paid.entitlements` içindeki grubu değiştirin.
+Şemayı seçin: `Quietbox` ücretsiz derleme, `QuietboxPaid` tünelli olandır. Simülatör Apple silicon bir Mac ister, imza istemez. iPhone için `project.yml` içindeki `QB_BUNDLE_ID`'yi kendi kimliğinizle değiştirin, `xcodegen`'i yeniden çalıştırın ve Signing & Capabilities altında ekibinizi seçin; `QuietboxControl` için de seçin. `QuietboxPaid` için ekibi `QuietboxTunnel`'da da seçin ve `Support/Paid.entitlements` içindeki grubu değiştirin.
 
 `make ipa` ve `make ipa PAID=1` imzasız dosyaları `build/` içine yazar.
 
@@ -57,9 +63,9 @@ Linux'ta bu, `QuietboxTunnel` uzantısını ve `Support/Paid.entitlements` için
 
 **xtool (1.26.0) bunu sizin için imzalayamaz.** Network Extension yetkisini istemediğinden `make run PAID=1` reddedilir. `.ipa`'yı kendiniz imzalayın:
 
-1. developer.apple.com'da iki App ID oluşturun (`org.quietbox.ios` ve aynısının `.QuietboxTunnel` eklisi); ikisinde de Network Extensions ve ortak bir App Group olsun.
+1. developer.apple.com'da iki App ID oluşturun (`org.quietbox.ios` ve aynısının `.QuietboxTunnel` eklisi); ikisinde de Network Extensions ve ortak bir App Group olsun. Bunları gerektirmeyen, `.QuietboxControl` ekli üçüncü bir tane daha oluşturun.
 2. Her biri için bir geliştirme profili oluşturun.
-3. Uygulamayı ve uzantıyı bu profillerle yeniden imzalayın (örneğin [zsign](https://github.com/zhlynn/zsign) veya Mac'te `codesign` ile).
+3. Uygulamayı ve uzantıları bu profillerle yeniden imzalayın (örneğin [zsign](https://github.com/zhlynn/zsign) veya Mac'te `codesign` ile).
 
 Başka kimlikler kullanırsanız iki `xtool*.yml` dosyasındaki `bundleID`'yi ve `Support/Paid.entitlements` içindeki grubu değiştirin.
 
