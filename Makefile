@@ -47,5 +47,7 @@ test:
 	mkdir -p .build
 	swiftc Sources/QuietboxApp/Accent.swift scripts/accent-check/main.swift -o .build/accent-check
 	.build/accent-check
+	swiftc Sources/QuietboxApp/Version.swift scripts/version-check/main.swift -o .build/version-check
+	.build/version-check
 
 .PHONY: ipa run lib test

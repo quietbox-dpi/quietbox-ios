@@ -721,6 +721,7 @@ struct SettingsView: View {
     @Environment(\.palette) private var palette
     @Environment(\.animated) private var animated
     @AppStorage("animations") private var animations = true
+    @AppStorage("checkUpdates") private var checkUpdates = true
     @EnvironmentObject var store: Store
     @EnvironmentObject var tunnel: TunnelManager
 
@@ -754,9 +755,15 @@ struct SettingsView: View {
             appearance
             TileList(title: tr("Hakkında", "About", "О приложении")) {
                 Tile {
-                    let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String
-                    Row("quietbox \(version ?? "")", supporting: tunnel.mode == .tunnel ? tr("Sistem tüneli", "System tunnel", "Системный туннель") : tr("Yerel SOCKS5 / HTTP proxy", "Local SOCKS5 / HTTP proxy", "Локальный прокси SOCKS5 / HTTP"),
+                    Row("quietbox \(Latest.installed)", supporting: tunnel.mode == .tunnel ? tr("Sistem tüneli", "System tunnel", "Системный туннель") : tr("Yerel SOCKS5 / HTTP proxy", "Local SOCKS5 / HTTP proxy", "Локальный прокси SOCKS5 / HTTP"),
                         leading: { Icon(symbol: .info) })
+                }
+                Tile {
+                    HStack(spacing: 0) {
+                        let title = tr("Güncellemeleri denetle", "Check for updates", "Проверять обновления")
+                        Row(title, supporting: tr("Günde bir kez web sitesine bakar.", "Looks at the website once a day.", "Раз в день обращается к сайту."))
+                        Switch(label: title, isOn: checkUpdates) { checkUpdates.toggle() }.padding(.trailing, 16)
+                    }
                 }
             }
         }

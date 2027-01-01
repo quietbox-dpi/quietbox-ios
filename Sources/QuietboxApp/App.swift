@@ -47,6 +47,9 @@ private struct RootView: View {
     @State private var opened: Page?
     @AppStorage("hasCompletedOnboarding") private var onboarded = false
     @AppStorage("animations") private var animations = true
+    @AppStorage("checkUpdates") private var checkUpdates = true
+    @Environment(\.scenePhase) private var phase
+    @State private var update: Latest?
 
     @State private var splash = true
     /// The splash screen still hides the first screen.
@@ -80,6 +83,18 @@ private struct RootView: View {
                 }
             }
             .animation(Motion.spatial, value: store.notice?.text)
+        }
+        .overlay {
+            ZStack {
+                if let update, page != .setup {
+                    UpdateDialog(latest: update) { self.update = nil }.transition(.opacity)
+                }
+            }
+            .animation(Motion.effects, value: update == nil)
+        }
+        // when the app is opened, and when the check is switched on
+        .task(id: checkUpdates && phase == .active) {
+            if checkUpdates, phase == .active, let latest = await Latest.check() { update = latest }
         }
         .overlay {
             if splash && animated { Splash(leave: { covered = false }, done: { splash = false }) }
