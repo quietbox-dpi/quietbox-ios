@@ -12,18 +12,25 @@ struct Latest: Decodable {
 
     static var installed: String { Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "" }
 
+    var isNew: Bool { Version.isNewer(version, than: Self.installed) }
+
     /// The newer version to tell the user about, if any.
     static func check() async -> Latest? {
         let defaults = UserDefaults.standard
         // also when the clock was set back, or it could take years
         guard abs(Date().timeIntervalSince1970 - defaults.double(forKey: "updatesCheckedAt")) >= 24 * 60 * 60 else { return nil }
-        // the website cannot be reached: try again when the app is opened the next time
+        guard let latest = await fetch(), latest.isNew, latest.version != defaults.string(forKey: "hiddenUpdate") else { return nil }
+        return latest
+    }
+
+    /// Nil if the website cannot be reached. That does not count as a check, so the next opening of the app tries again.
+    static func fetch() async -> Latest? {
         guard let (data, response) = try? await URLSession.shared.data(from: address),
               (response as? HTTPURLResponse)?.statusCode == 200,
               let latest = try? JSONDecoder().decode([String: Latest].self, from: data)["ios"]
         else { return nil }
-        defaults.set(Date().timeIntervalSince1970, forKey: "updatesCheckedAt")
-        return Version.isNewer(latest.version, than: installed) && latest.version != defaults.string(forKey: "hiddenUpdate") ? latest : nil
+        UserDefaults.standard.set(Date().timeIntervalSince1970, forKey: "updatesCheckedAt")
+        return latest
     }
 
     /// Never tells about this version again.

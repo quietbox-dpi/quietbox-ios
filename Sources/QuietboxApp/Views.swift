@@ -718,6 +718,7 @@ private extension KeepAliveMethod {
 
 struct SettingsView: View {
     let open: (Page) -> Void
+    let checkNow: () -> Void
     @Environment(\.palette) private var palette
     @Environment(\.animated) private var animated
     @AppStorage("animations") private var animations = true
@@ -764,6 +765,9 @@ struct SettingsView: View {
                         Row(title, supporting: tr("Günde bir kez web sitesine bakar.", "Looks at the website once a day.", "Раз в день обращается к сайту."))
                         Switch(label: title, isOn: checkUpdates) { checkUpdates.toggle() }.padding(.trailing, 16)
                     }
+                }
+                Tile {
+                    Row(tr("Şimdi denetle", "Check now", "Проверить сейчас"), supporting: tr("Yeni sürüm olup olmadığına hemen bakar.", "Looks for a new version right away.", "Сразу проверяет, есть ли новая версия."), action: checkNow)
                 }
             }
         }

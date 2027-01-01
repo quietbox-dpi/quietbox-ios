@@ -118,7 +118,7 @@ private struct RootView: View {
                 HomeView(openTab: { tab = $0 }, open: open).shown(tab == 0, offset: side(0))
                 DNSView().shown(tab == 1, offset: side(1))
                 StrategiesView().shown(tab == 2, offset: side(2))
-                SettingsView(open: open).shown(tab == 3, offset: side(3))
+                SettingsView(open: open, checkNow: checkNow).shown(tab == 3, offset: side(3))
             }
             NavigationBar(items: [(tr("Ana Sayfa", "Home", "Главная"), .home), ("DNS", .dns), (tr("Stratejiler", "Strategies", "Стратегии"), .tune), (tr("Ayarlar", "Settings", "Настройки"), .settings)], selection: $tab)
         }
@@ -126,6 +126,22 @@ private struct RootView: View {
 
     /// Tabs wait on, and come from, their side of the bar.
     private func side(_ i: Int) -> CGFloat { i < tab ? -120 : 120 }
+
+    /// The user asked for it, so there is always an answer, also about a hidden version.
+    private func checkNow() {
+        store.notice = Notice(text: tr("Yeni sürüm aranıyor…", "Looking for a new version…", "Поиск новой версии…"))
+        Task {
+            let latest = await Latest.fetch()
+            if let latest, latest.isNew {
+                store.notice = nil
+                update = latest
+            } else if latest != nil {
+                store.notice = Notice(text: tr("En yeni sürümü kullanıyorsunuz.", "You have the newest version.", "У вас новейшая версия."))
+            } else {
+                store.notice = Notice(text: tr("Web sitesine ulaşılamadı. Bağlantınızı kontrol edip yeniden deneyin.", "Could not reach the website. Check your connection and try again.", "Не удалось связаться с сайтом. Проверьте подключение и попробуйте ещё раз."))
+            }
+        }
+    }
 
     private func open(_ page: Page) {
         store.notice = nil
