@@ -63,7 +63,7 @@ Linux'ta bu, `QuietboxTunnel` uzantısını ve `Support/Paid.entitlements` için
 
 **xtool (1.26.0) bunu sizin için imzalayamaz.** Network Extension yetkisini istemediğinden `make run PAID=1` reddedilir. `.ipa`'yı kendiniz imzalayın:
 
-1. developer.apple.com'da iki App ID oluşturun (`org.quietbox.ios` ve aynısının `.QuietboxTunnel` eklisi); ikisinde de Network Extensions ve ortak bir App Group olsun. Bunları gerektirmeyen, `.QuietboxControl` ekli üçüncü bir tane daha oluşturun.
+1. developer.apple.com'da iki App ID oluşturun (`io.github.quietbox-dpi.ios` ve aynısının `.QuietboxTunnel` eklisi); ikisinde de Network Extensions ve ortak bir App Group olsun. Bunları gerektirmeyen, `.QuietboxControl` ekli üçüncü bir tane daha oluşturun.
 2. Her biri için bir geliştirme profili oluşturun.
 3. Uygulamayı ve uzantıları bu profillerle yeniden imzalayın (örneğin [zsign](https://github.com/zhlynn/zsign) veya Mac'te `codesign` ile).
 

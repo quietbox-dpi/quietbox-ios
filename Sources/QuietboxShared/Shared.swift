@@ -24,9 +24,9 @@ public enum Shared {
     /// For the messages of the FFI. Call it before anything else there.
     public static func setLanguage() { qb_set_language(language) }
 
-    public static let controlKind = "org.quietbox.ios.control"
+    public static let controlKind = "io.github.quietbox-dpi.ios.control"
 
-    private static let runningName = "org.quietbox.ios.running"
+    private static let runningName = "io.github.quietbox-dpi.ios.running"
     private static let runningToken: Int32 = {
         var token: Int32 = 0
         notify_register_check(runningName, &token)
@@ -72,7 +72,7 @@ public enum Shared {
     public static let configPath: String = {
         // signing tools may rename the group, so the profile comes first
         let group = (profileEntitlements?["com.apple.security.application-groups"] as? [String])?.first
-            ?? "group.org.quietbox.ios"
+            ?? "group.io.github.quietbox-dpi.ios"
         let files = FileManager.default
         let dir = files.containerURL(forSecurityApplicationGroupIdentifier: group)
             ?? files.urls(for: .documentDirectory, in: .userDomainMask)[0]

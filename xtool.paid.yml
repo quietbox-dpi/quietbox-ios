@@ -1,5 +1,5 @@
 version: 1
-bundleID: org.quietbox.ios
+bundleID: io.github.quietbox-dpi.ios
 product: QuietboxApp
 infoPath: Support/App-Info.plist
 iconPath: Support/Assets.xcassets/AppIcon.appiconset/AppIcon.png

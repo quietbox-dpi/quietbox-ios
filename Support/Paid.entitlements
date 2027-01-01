@@ -8,7 +8,7 @@
 	</array>
 	<key>com.apple.security.application-groups</key>
 	<array>
-		<string>group.org.quietbox.ios</string>
+		<string>group.io.github.quietbox-dpi.ios</string>
 	</array>
 </dict>
 </plist>

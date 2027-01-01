@@ -63,7 +63,7 @@ iOS приостанавливает фоновые приложения, поэ
 
 **xtool (1.26.0) не может подписать это за вас.** Он не запрашивает возможность Network Extension, поэтому `make run PAID=1` отклоняется. Подпишите `.ipa` сами:
 
-1. На developer.apple.com создайте два App ID (`org.quietbox.ios` и такой же с `.QuietboxTunnel`), оба с Network Extensions и одной общей App Group, и третий с `.QuietboxControl`, которому они не нужны.
+1. На developer.apple.com создайте два App ID (`io.github.quietbox-dpi.ios` и такой же с `.QuietboxTunnel`), оба с Network Extensions и одной общей App Group, и третий с `.QuietboxControl`, которому они не нужны.
 2. Создайте для каждого профиль разработки.
 3. Переподпишите приложение и расширения этими профилями (например, с помощью [zsign](https://github.com/zhlynn/zsign) или `codesign` на Mac).
 
