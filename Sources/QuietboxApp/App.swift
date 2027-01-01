@@ -46,12 +46,18 @@ private struct RootView: View {
     @State private var tab = 0
     @State private var opened: Page?
     @AppStorage("hasCompletedOnboarding") private var onboarded = false
+    @AppStorage("animations") private var animations = true
+
+    @State private var splash = true
+    /// The splash screen still hides the first screen.
+    @State private var covered = true
 
     private var page: Page? { onboarded ? opened : .setup }
+    private var animated: Bool { animations && !reduceMotion }
 
     var body: some View {
         ZStack {
-            tabs.shown(page == nil)
+            tabs.shown(page == nil, scale: 1.08)
             Group {
                 switch page {
                 case .setup: SetupView(welcome: !onboarded, leave: { opened = nil; onboarded = true }, start: start)
@@ -59,10 +65,12 @@ private struct RootView: View {
                 case nil: EmptyView()
                 }
             }
-            // Material's shared axis: the page comes from the side it is opened from
-            .transition(.opacity.combined(with: .offset(x: 48)))
+            // the page comes forward out of the one it is opened from
+            .transition(.opacity.combined(with: .scale(scale: 0.86)))
         }
-        .animation(Motion.spatial, value: page)
+        .animation(Motion.overshoot(0.36), value: page)
+        // the first screen rises once the splash screen leaves
+        .environment(\.visible, !(covered && animated))
         .overlay(alignment: .bottom) {
             ZStack {
                 if let notice = store.notice {
@@ -73,10 +81,15 @@ private struct RootView: View {
             }
             .animation(Motion.spatial, value: store.notice?.text)
         }
+        .overlay {
+            if splash && animated { Splash(leave: { covered = false }, done: { splash = false }) }
+        }
+        .onChange(of: tunnel.message) { if $0 != nil { UINotificationFeedbackGenerator().notificationOccurred(.error) } }
         .background(RippleTouches())
         .background(palette.surface.ignoresSafeArea())
+        .environment(\.animated, animated)
         .transaction {
-            if reduceMotion {
+            if !animated {
                 $0.animation = nil
                 $0.disablesAnimations = true
             }
@@ -87,14 +100,17 @@ private struct RootView: View {
         VStack(spacing: 0) {
             // all four stay mounted, so drafts and scroll positions survive a switch
             ZStack {
-                HomeView(openTab: { tab = $0 }, open: open).shown(tab == 0)
-                DNSView().shown(tab == 1)
-                StrategiesView().shown(tab == 2)
-                SettingsView(open: open).shown(tab == 3)
+                HomeView(openTab: { tab = $0 }, open: open).shown(tab == 0, offset: side(0))
+                DNSView().shown(tab == 1, offset: side(1))
+                StrategiesView().shown(tab == 2, offset: side(2))
+                SettingsView(open: open).shown(tab == 3, offset: side(3))
             }
             NavigationBar(items: [(tr("Ana Sayfa", "Home", "Главная"), .home), ("DNS", .dns), (tr("Stratejiler", "Strategies", "Стратегии"), .tune), (tr("Ayarlar", "Settings", "Настройки"), .settings)], selection: $tab)
         }
     }
+
+    /// Tabs wait on, and come from, their side of the bar.
+    private func side(_ i: Int) -> CGFloat { i < tab ? -120 : 120 }
 
     private func open(_ page: Page) {
         store.notice = nil
@@ -115,13 +131,29 @@ private struct RootView: View {
     }
 }
 
-private extension View {
-    /// Material's fade through: the old one is gone before the new one comes.
-    func shown(_ visible: Bool) -> some View {
-        scaleEffect(visible ? 1 : 0.96)
+private struct Shown: ViewModifier {
+    @Environment(\.visible) private var outer
+    let visible: Bool
+    let offset: CGFloat
+    let scale: CGFloat
+
+    func body(content: Content) -> some View {
+        content
+            .environment(\.visible, outer && visible)
+            .offset(x: visible ? 0 : offset)
+            .animation(Motion.spatial, value: visible)
+            .scaleEffect(visible ? 1 : scale)
+            .animation(visible ? Motion.overshoot(0.36) : .easeOut(duration: 0.24), value: visible)
             .opacity(visible ? 1 : 0)
-            .animation(visible ? .easeOut(duration: 0.21).delay(0.09) : .easeIn(duration: 0.09), value: visible)
+            .animation(visible ? .easeOut(duration: 0.2).delay(0.04) : .easeIn(duration: 0.14), value: visible)
             .disabled(!visible)
             .accessibilityHidden(!visible)
+    }
+}
+
+private extension View {
+    /// Stays mounted while it is hidden.
+    func shown(_ visible: Bool, offset: CGFloat = 0, scale: CGFloat = 1) -> some View {
+        modifier(Shown(visible: visible, offset: offset, scale: scale))
     }
 }

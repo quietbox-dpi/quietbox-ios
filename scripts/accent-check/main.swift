@@ -11,7 +11,7 @@ precondition(shifted(scheme, Accent.fallback) == [
 ], "\(shifted(scheme, Accent.fallback))")
 
 for seed: UInt32 in [0x000000, 0xFFFFFF, 0x0000FF, 0xFFFF00, 0xF2A7C3, 0x400010] {
-    for (text, back): (UInt32, UInt32) in [(0x0A3731, 0x80D4C8), (0x9CF1E4, 0x264C46), (0xCCE8E3, 0x334B47), (0xBEC9C6, 0x303635), (0x80D4C8, 0x1A2120)] {
+    for (text, back): (UInt32, UInt32) in [(0x0A3731, 0x80D4C8), (0x9CF1E4, 0x264C46), (0xCCE8E3, 0x334B47), (0xBEC9C6, 0x303635), (0x80D4C8, 0x1A2120), (0xCCE5FF, 0x2D4A61), (0x001E31, 0xCCE5FF)] {
         let l = [text, back].map { Accent.luminance(Accent.channels(Accent.shift($0, seed: seed))) }
         precondition((l.max()! + 0.05) / (l.min()! + 0.05) >= 4.5, "\(Accent.hex(seed))")
     }

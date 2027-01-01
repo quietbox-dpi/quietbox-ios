@@ -25,6 +25,8 @@ final class TunnelManager: ObservableObject {
             if #available(iOS 18, *) { ControlCenter.shared.reloadControls(ofKind: Shared.controlKind) }
         }
     }
+    /// The system tunnel is on its way up; the local proxy starts at once.
+    @Published private(set) var connecting = false
     @Published private(set) var message: String?
     @Published var port: UInt16 {
         didSet { UserDefaults.standard.set(Int(port), forKey: "port") }
@@ -91,7 +93,7 @@ final class TunnelManager: ObservableObject {
         if mode == .tunnel {
             NotificationCenter.default.addObserver(forName: .NEVPNStatusDidChange, object: nil, queue: .main) { [weak self] n in
                 guard let status = (n.object as? NEVPNConnection)?.status else { return }
-                Task { @MainActor in self?.running = status == .connected }
+                Task { @MainActor in self?.update(status) }
             }
             Task { await loadManager() }
         }
@@ -99,7 +101,12 @@ final class TunnelManager: ObservableObject {
 
     private func loadManager() async {
         manager = try? await NETunnelProviderManager.loadAllFromPreferences().first
-        running = manager?.connection.status == .connected
+        update(manager?.connection.status ?? .invalid)
+    }
+
+    private func update(_ status: NEVPNStatus) {
+        connecting = status == .connecting || status == .reasserting
+        running = status == .connected
     }
 
     /// For the Control Center item. Returns once the item can read the new state.
